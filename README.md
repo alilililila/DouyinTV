@@ -84,7 +84,7 @@
 | 解码能力 | 支持 H.264 / H.265 硬件解码 |
 | 架构兼容 | 纯 Java 实现，32 位 / 64 位 ARM 与 x86 全架构通用 |
 
-1. 从 [Releases](../../releases) 下载 `DouyinTV-26.12.apk`。
+1. 从 [Releases](../../releases) 下载 APK：`DouyinTV-26.12-android4.4-api19.apk` 为通用包（Android 4.4 起可装）；设备是 Android 6.0 及以上也可选用 `DouyinTV-26.12-android6.0-api23.apk`，两者功能相同，按设备选一个即可。
 2. 通过 U 盘、局域网传输或 ADB 安装到电视、盒子或平板。
 3. 打开应用后用手机抖音 App 扫码登录即可开始刷视频、看直播（不登录也能看，只是「我的」「关注」没内容）。
 
@@ -104,7 +104,9 @@ Windows 使用 `tools\adb-debug.bat`。详细说明见 [docs/DEBUG.md](docs/DEBU
 
 ## 构建项目
 
-无需 Gradle，直接用 Android SDK 命令行工具链（Android SDK Platform 35 + Build-Tools 35.0.0）。本仓库是 **api19 主线**，播放内核兼容层已随仓库提供（`libs/exo2` 为 jar 与预编译 DEX，开箱即用，不需要联网）：
+无需 Gradle，直接用 Android SDK 命令行工具链（Android SDK Platform 35 + Build-Tools 35.0.0）。源码只有一套，按 `MIN_API` 出两个包；播放内核兼容层已随仓库提供（`libs/exo2` 为 jar 与预编译 DEX，开箱即用，不需要联网）。
+
+**Android 4.4+（通用包，minSdk 19）**：
 
 ```shell
 export ANDROID_SDK_ROOT=/path/to/android-sdk
@@ -114,21 +116,18 @@ JAVAC_BIN=$JAVA8_HOME/bin/javac JAVAC_BOOT=/path/to/boot19.jar sh build.sh
 
 `JAVAC_BOOT` 可以省略（只按 `android-19/android.jar` 校验应用 API），但带上更稳，能避免 JDK8 把 `java.util.concurrent` 的协变返回类型编成 4.4 上不存在的签名。
 
-老设备构建建议设 JDK8 的 javac，否则 `java.*` 按 JDK17 校验会在 4.4 上 `NoSuchMethodError`。
+**Android 6.0+（API 23 包）**：源码与通用包完全相同，只把最低版本提到 23，不需要 `boot19.jar`：
+
+```shell
+MIN_API=23 JAVAC_PLATFORM=$ANDROID_SDK_ROOT/platforms/android-35/android.jar \
+    JAVAC_BIN=$JAVA8_HOME/bin/javac sh build.sh
+```
 
 自定义版本号或签名密钥用环境变量覆盖：
 
 ```shell
-DOUYIN_VERSION_NAME=26.12 DOUYIN_VERSION_CODE=1169 sh build.sh
+DOUYIN_VERSION_NAME=26.12 DOUYIN_VERSION_CODE=1170 sh build.sh
 ```
-
-想按上游的 Media3 / API 23 构建：
-
-```shell
-EXO_DIR=libs/media3 EXO_FETCHER=FetchMedia3 MIN_API=23 sh build.sh
-```
-
-首次构建时若 `libs/media3/jars` 不存在，脚本会自动运行 `tools/FetchMedia3.java` 拉取 Media3 依赖并预编译 DEX。
 
 ---
 
