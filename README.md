@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/icon.png" width="128" height="128" alt="抖音TV">
+<img src="docs/assets/app-icon.png" width="128" height="128" alt="抖音TV">
 
 # 抖音TV
 
@@ -17,7 +17,7 @@
 
 <br>
 
-<img src="docs/screenshots/tv-feed.jpg" width="880" alt="抖音TV 推荐播放">
+<img src="docs/screenshots/tv-play.jpg" width="880" alt="抖音TV 推荐播放">
 
 </div>
 
@@ -46,7 +46,7 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/tv-feed.jpg" alt="电视遥控版全屏播放与实时弹幕"></td>
+    <td width="50%"><img src="docs/screenshots/tv-play.jpg" alt="电视遥控版全屏播放与实时弹幕"></td>
     <td width="50%"><img src="docs/screenshots/tv-comments.jpg" alt="图文作品与右侧评论栏"></td>
   </tr>
   <tr>
