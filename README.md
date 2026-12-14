@@ -35,10 +35,9 @@
 
 ## 本分支改了什么
 
-- 大量代码以 vibe coding（AI 辅助编码）的方式重写与重构，风格与上游差别较大，整体更精简，也顺手压掉了不少重复请求，降低触发风控的概率。
+- 大量代码以 vibe coding（AI 辅助编码）的方式重写与重构，风格与上游差别较大，整体更精简，也顺手压掉了不少重复请求。
+- 增加了触摸手势，图文和合集的支持。
 - 删掉了一批用不到的功能，例如**多账号切换**；需要这些功能请直接下载上游 [Amor5207/douyin-tv](https://github.com/Amor5207/douyin-tv)。
-- 播放页右侧栏增加了收藏、评论分页、合集分页；个人中心增加本地「历史」与「上报已看记录给抖音」开关。
-- 手机扫码后的中转页升级成「遥控伴侣」：可用手机方向键、播放暂停、点赞、收藏、评论、切标签，也能一键把视频投到电视上。
 - 未登录也能直接进「我的」「关注」，不再强制弹登录页。
 
 ---
@@ -47,20 +46,20 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/tv-feed.jpg" alt="电视端推荐播放"></td>
-    <td width="50%"><img src="docs/screenshots/tv-live.jpg" alt="电视端直播播放"></td>
+    <td width="50%"><img src="docs/screenshots/tv-feed.jpg" alt="电视遥控版全屏播放与实时弹幕"></td>
+    <td width="50%"><img src="docs/screenshots/tv-comments.jpg" alt="图文作品与右侧评论栏"></td>
   </tr>
   <tr>
-    <td align="center"><sub>推荐流大屏播放与磨砂浮层控制</sub></td>
-    <td align="center"><sub>直播流播放与实时弹幕</sub></td>
+    <td align="center"><sub>电视遥控版：全屏播放、实时弹幕与顶部胶囊导航</sub></td>
+    <td align="center"><sub>触摸版：图文作品，画面收进左侧、右侧展开评论</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/tv-me.jpg" alt="我的主页与设置"></td>
-    <td width="50%"><img src="docs/screenshots/tv-share.jpg" alt="扫码分享视频"></td>
+    <td width="50%"><img src="docs/screenshots/tv-collection.jpg" alt="右侧合集栏"></td>
+    <td width="50%"><img src="docs/screenshots/tv-creator.jpg" alt="右侧创作者栏"></td>
   </tr>
   <tr>
-    <td align="center"><sub>个人主页（作品 / 喜欢 / 收藏 / 历史 / 设置）</sub></td>
-    <td align="center"><sub>本地生成二维码一键扫码分享</sub></td>
+    <td align="center"><sub>右侧合集栏：分集列表，拉到最底自动续页</sub></td>
+    <td align="center"><sub>右侧创作者栏：作者资料与作品网格</sub></td>
   </tr>
 </table>
 
@@ -71,7 +70,7 @@
 | 项目 | 数值 |
 | --- | --- |
 | 当前版本 | `26.12` |
-| 内部版本号 | `1169` |
+| 内部版本号 | `1170` |
 | Android 包名 | `com.android.douyin.tv` |
 
 ---
@@ -85,7 +84,7 @@
 | 解码能力 | 支持 H.264 / H.265 硬件解码 |
 | 架构兼容 | 纯 Java 实现，32 位 / 64 位 ARM 与 x86 全架构通用 |
 
-1. 从 [Releases](../../releases) 下载 `DouyinTV-26.12.apk`。
+1. 从 [Releases](../../releases) 下载 `{DouyinTV-26.12.apk}`。
 2. 通过 U 盘、局域网传输或 ADB 安装到电视、盒子或平板。
 3. 打开应用后用手机抖音 App 扫码登录即可开始刷视频、看直播（不登录也能看，只是「我的」「关注」没内容）。
 
