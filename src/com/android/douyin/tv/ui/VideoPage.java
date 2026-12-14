@@ -101,9 +101,9 @@ public class VideoPage extends FrameLayout {
     private static boolean standbyDecoderAllowed = true;
     private static int standbyDecoderErrors = 0;
 
-    /** 双播放器预热会抢硬解，默认只在设置项显式开启时才使用。 */
+    /** 双播放器预热会抢硬解：默认只在设置项显式开启时才用，低端机一律不用。 */
     public static boolean canUseStandbyDecoder() {
-        if (!standbyDecoderAllowed) return false;
+        if (!standbyDecoderAllowed || Ui.lowEnd()) return false;
         try {
             return App.get() != null && App.get().store().standbyPreload();
         } catch (Throwable t) {

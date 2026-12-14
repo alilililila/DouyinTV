@@ -714,9 +714,9 @@ public class LivePageView extends FrameLayout {
             DefaultRenderersFactory renderers = new DefaultRenderersFactory(getContext())
                     .setEnableDecoderFallback(true);
             DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(1500, 10000, 150, 600)
+                    .setBufferDurationsMs(1500, Ui.lowEnd() ? 6000 : 10000, 150, 600)
                     // 直播只按时间算缓冲，老电视上会一路吃到几十 MB，这里补一个字节上限
-                    .setTargetBufferBytes(16 * 1024 * 1024)
+                    .setTargetBufferBytes((Ui.lowEnd() ? 8 : 16) * 1024 * 1024)
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build();
             Map<String, String> headers = new HashMap<>();

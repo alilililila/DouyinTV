@@ -185,7 +185,7 @@ public final class Ui {
     }
 
     /**
-     * 低端机（老盒子/小内存车机）：堆上限 64MB 以下基本就是 512MB~1GB 内存的机子。
+     * 低端机（老盒子/老平板/小内存车机）：堆上限 128MB 以下基本就是 512MB~1GB 内存的机子。
      * 这类机器上解码和网络本来就吃紧，预载和起播策略要收着来。
      */
     private static int sLowEnd = -1;
@@ -199,7 +199,7 @@ public final class Ui {
         } catch (Throwable e) {
             heap = Long.MAX_VALUE;
         }
-        boolean low = heap <= 64L * 1024L * 1024L;
+        boolean low = heap <= 128L * 1024L * 1024L;
         sLowEnd = low ? 1 : 0;
         return low;
     }
