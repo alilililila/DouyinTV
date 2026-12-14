@@ -84,7 +84,7 @@
 | 解码能力 | 支持 H.264 / H.265 硬件解码 |
 | 架构兼容 | 纯 Java 实现，32 位 / 64 位 ARM 与 x86 全架构通用 |
 
-1. 从 [Releases](../../releases) 下载 APK：`DouyinTV-26.12-android4.4-api19.apk` 为通用包（Android 4.4 起可装）；设备是 Android 6.0 及以上也可选用 `DouyinTV-26.12-android6.0-api23.apk`，两者功能相同，按设备选一个即可。
+1. 从 [Releases](../../releases) 下载 `DouyinTV-26.12-android4.4-api19.apk`（通用包，Android 4.4 起可装）。如需 Android 6.0 起的 minSdk 版本，可按下方「构建项目」自行出一个，功能完全相同。
 2. 通过 U 盘、局域网传输或 ADB 安装到电视、盒子或平板。
 3. 打开应用后用手机抖音 App 扫码登录即可开始刷视频、看直播（不登录也能看，只是「我的」「关注」没内容）。
 
