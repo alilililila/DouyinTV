@@ -387,6 +387,7 @@ public class SearchPage extends ShellPage {
     private void loadMore() {
         if (loading || !hasMore || activeKeyword.isEmpty()) return;
         loading = true;
+        grid.setLoadingMore(true);
         final int gen = searchGeneration;
         final String kw = activeKeyword;
         final int offset = nextOffset;
@@ -396,6 +397,7 @@ public class SearchPage extends ShellPage {
         Async.run(() -> App.get().api().searchVideos(kw, offset, sid, bt), (res, err) -> {
             if (gen != searchGeneration) return;
             loading = false;
+            grid.setLoadingMore(false);
             spinner.setVisibility(GONE);
             if (err != null || res == null || res.items.isEmpty()) {
                 hasMore = false;

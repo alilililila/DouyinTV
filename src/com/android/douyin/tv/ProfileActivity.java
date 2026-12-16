@@ -423,9 +423,11 @@ public class ProfileActivity extends Activity {
     private void loadMorePosts(final CardGrid grid, final TextView title) {
         if (loadingMore || !hasMorePosts || nextCursor <= 0) return;
         loadingMore = true;
+        grid.setLoadingMore(true);
         final long at = nextCursor;
         Async.run(() -> App.get().api().postPage(secUid, at), (page, error) -> {
             loadingMore = false;
+            grid.setLoadingMore(false);
             if (isFinishing() || page == null) return;
             appendProfilePage(page, at, grid, title);
         });

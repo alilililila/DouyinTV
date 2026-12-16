@@ -770,9 +770,11 @@ public class MePage extends ShellPage {
         final long cursor = nextCursors[index];
         final int generation = accountGeneration;
         loading[index] = true;
+        if (activeGrid != null) activeGrid.setLoadingMore(true);
         Async.run(() -> fetchPage(index, cursor), (page, error) -> {
             if (generation != accountGeneration) return;
             loading[index] = false;
+            if (activeGrid != null) activeGrid.setLoadingMore(false);
             if (page == null) return;
             updateCursor(index, cursor, page);
             List<Aweme> list = listOf(index);

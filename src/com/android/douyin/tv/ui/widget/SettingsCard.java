@@ -74,7 +74,7 @@ public final class SettingsCard {
         LinearLayout head = Ui.row(act);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.addView(Ui.bold(act, "设置", 22, Ui.TEXT), Ui.lp(0, -2, 1f));
-        TextView close = CardDialog.closeButton(act);
+        View close = CardDialog.closeIconButton(act);
         head.addView(close);
         panel.addView(head, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(act, 12)));
 

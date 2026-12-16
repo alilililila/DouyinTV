@@ -38,6 +38,7 @@ import com.google.android.exoplayer2.upstream.DefaultLoadErrorHandlingPolicy;
 import com.android.douyin.tv.App;
 import com.android.douyin.tv.model.Aweme;
 import com.android.douyin.tv.ui.widget.FocusScrollView;
+import com.android.douyin.tv.ui.widget.LoadMoreFoot;
 import com.android.douyin.tv.util.Async;
 import com.android.douyin.tv.util.Diag;
 import com.android.douyin.tv.util.PlayProbe;
@@ -159,6 +160,8 @@ public class VideoPage extends FrameLayout {
     private long mixCursor;
     private boolean mixHasMore;
     private boolean mixLoadingMore;
+    /** 三个可翻页面板的「加载更多」小标，各留一只复用。 */
+    private LoadMoreFoot commentFoot, creatorFoot, mixFoot;
     private String mixSuffix = "";
     private Ui.IconButton mixButton;
     /** 一级评论 + 每条下面内联展开的回复（和抖音一样在评论行下方展开）。 */
@@ -673,6 +676,7 @@ public class VideoPage extends FrameLayout {
         if (!commentsOpen) return;
         commentsOpen = false;
         commentGeneration++;
+        if (commentFoot != null) commentFoot.hide();
         slidePanel(commentPanel, false);
         applyCommentLayout(creatorOpen);
         if (actions != null) actions.onSidePanelChanged(creatorOpen);
@@ -756,6 +760,7 @@ public class VideoPage extends FrameLayout {
         if (!creatorOpen) return;
         creatorOpen = false;
         creatorSecUid = "";
+        if (creatorFoot != null) creatorFoot.hide();
         slidePanel(creatorPanel, false);
         applyCommentLayout(commentsOpen);
         if (actions != null) actions.onSidePanelChanged(commentsOpen);
@@ -770,6 +775,7 @@ public class VideoPage extends FrameLayout {
         if (!creatorOpen) return;
         creatorOpen = false;
         creatorSecUid = "";
+        if (creatorFoot != null) creatorFoot.hide();
         hidePanelNow(creatorPanel);
         resetMediaLayout();
         if (actions != null) actions.onSidePanelChanged(false);
@@ -988,9 +994,12 @@ public class VideoPage extends FrameLayout {
         final String secUid = creatorSecUid;
         final long cursor = creatorCursor;
         creatorLoadingMore = true;
+        if (creatorFoot == null) creatorFoot = new LoadMoreFoot(getContext());
+        creatorFoot.showIn(creatorBody);
         Async.run(() -> App.get().api().postPage(secUid, cursor), (page, error) -> {
             creatorLoadingMore = false;
             if (!creatorOpen || !secUid.equals(creatorSecUid)) return;
+            if (creatorFoot != null) creatorFoot.hide();
             if (page == null || page.items.isEmpty()) {
                 creatorHasMore = false;
                 return;
@@ -1095,6 +1104,7 @@ public class VideoPage extends FrameLayout {
     public void closeMixPanel() {
         if (!mixOpen) return;
         mixOpen = false;
+        if (mixFoot != null) mixFoot.hide();
         slidePanel(mixPanel, false);
         applyCommentLayout(commentsOpen);
         if (actions != null) actions.onSidePanelChanged(commentsOpen);
@@ -1108,6 +1118,7 @@ public class VideoPage extends FrameLayout {
     private void closeMixPanelNow() {
         if (!mixOpen) return;
         mixOpen = false;
+        if (mixFoot != null) mixFoot.hide();
         hidePanelNow(mixPanel);
         resetMediaLayout();
         if (actions != null) actions.onSidePanelChanged(commentsOpen);
@@ -1177,9 +1188,12 @@ public class VideoPage extends FrameLayout {
         final String mixId = mixLoadedId;
         final long cursor = mixCursor;
         mixLoadingMore = true;
+        if (mixFoot == null) mixFoot = new LoadMoreFoot(getContext());
+        mixFoot.showIn(mixBody);
         Async.run(() -> App.get().api().mixPage(mixId, cursor), (page, error) -> {
             mixLoadingMore = false;
             if (!mixOpen || !mixId.equals(mixLoadedId)) return;
+            if (mixFoot != null) mixFoot.hide();
             if (page == null || page.items.isEmpty()) {
                 mixHasMore = false;
                 return;
@@ -1337,9 +1351,12 @@ public class VideoPage extends FrameLayout {
         final int gen = commentGeneration;
         final long cursor = commentCursor;
         commentLoadingMore = true;
+        if (commentFoot == null) commentFoot = new LoadMoreFoot(getContext());
+        commentFoot.showIn(commentListBox);
         Async.run(() -> App.get().api().commentList(a.id, a.authorUid, a.authorSecUid, 30, cursor), (page, err) -> {
             commentLoadingMore = false;
             if (gen != commentGeneration || !commentsOpen) return;
+            if (commentFoot != null) commentFoot.hide();
             if (page == null || page.items.isEmpty()) {
                 commentHasMore = false;
                 return;
@@ -1415,21 +1432,11 @@ public class VideoPage extends FrameLayout {
         if (hadFocus) t.row.requestFocus();
     }
 
-    /** 回复区：左侧竖引导线 + 右边回复列表 + 收起按钮。 */
+    /** 回复区：回复列表直接排在评论下方（不再画左侧竖线），尾部是收起按钮。 */
     private void paintThreadReplies(final CommentThread t) {
         Context c = getContext();
         t.repliesCol.removeAllViews();
         t.replyViews.clear();
-        LinearLayout wrap = Ui.row(c);
-        View line = new View(c);
-        line.setBackground(Ui.round(c, 0x36F6F4EF, 2));
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
-                Ui.dp(c, 2), LinearLayout.LayoutParams.MATCH_PARENT);
-        llp.leftMargin = Ui.dp(c, 16);
-        llp.rightMargin = Ui.dp(c, 10);
-        llp.topMargin = Ui.dp(c, 4);
-        llp.bottomMargin = Ui.dp(c, 4);
-        wrap.addView(line, llp);
         LinearLayout col = Ui.column(c);
         if (t.loading) {
             TextView loading = Ui.text(c, "正在加载回复…", 12f, 0x77FFFFFF, false);
@@ -1449,8 +1456,9 @@ public class VideoPage extends FrameLayout {
         collapse.setOnClickListener(v -> collapseThread(t));
         t.replyViews.add(collapse);
         col.addView(collapse);
-        wrap.addView(col, Ui.lp(0, -2, 1f));
-        t.repliesCol.addView(wrap, Ui.lp(-1, -2));
+        LinearLayout.LayoutParams cp = Ui.lp(-1, -2);
+        cp.leftMargin = Ui.dp(c, 28);
+        t.repliesCol.addView(col, cp);
         if (t.hint != null) t.hint.setText("收起");
     }
 
@@ -1611,14 +1619,41 @@ public class VideoPage extends FrameLayout {
         text.addView(nameRow);
 
         String bodyText = ci.text == null ? "" : ci.text;
+        boolean hasImages = ci.images != null && !ci.images.isEmpty();
+        // 纯图片评论接口给的是占位文字，图已经画出来了就不再显示「[图片]」
+        if (hasImages && "[图片]".equals(bodyText)) bodyText = "";
         if (isReply && ci.replyToUserName != null && !ci.replyToUserName.isEmpty()) {
             bodyText = "回复 @" + ci.replyToUserName + "：" + bodyText;
         }
-        // 抖音评论本来就有字数限制，正文不再截 5 行
-        TextView body = Ui.text(c, bodyText, isReply ? 13f : 13.5f, 0xE6FFFFFF, false);
-        body.setLineSpacing(Ui.dp(c, 2), 1f);
-        body.setPadding(0, Ui.dp(c, 5), 0, 0);
-        text.addView(body);
+        if (!bodyText.isEmpty()) {
+            // 抖音评论本来就有字数限制，正文不再截 5 行
+            TextView body = Ui.text(c, bodyText, isReply ? 13f : 13.5f, 0xE6FFFFFF, false);
+            body.setLineSpacing(Ui.dp(c, 2), 1f);
+            body.setPadding(0, Ui.dp(c, 5), 0, 0);
+            text.addView(body);
+        }
+        if (hasImages) {
+            // 评论配图：84dp 方图、每行最多 3 张，最多 9 张
+            LinearLayout imgWrap = Ui.column(c);
+            imgWrap.setPadding(0, Ui.dp(c, 6), 0, 0);
+            int sz = Ui.dp(c, 84), gap = Ui.dp(c, 5);
+            LinearLayout imgRow = null;
+            for (int i = 0; i < ci.images.size(); i++) {
+                if (i % 3 == 0) {
+                    imgRow = Ui.row(c);
+                    imgWrap.addView(imgRow);
+                }
+                ImageView iv = new ImageView(c);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setBackgroundColor(Ui.SURFACE_2);
+                com.android.douyin.tv.util.Images.load(ci.images.get(i), iv, sz, Ui.dp(c, 6));
+                LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(sz, sz);
+                if (i % 3 != 0) ip.leftMargin = gap;
+                if (i >= 3) ip.topMargin = gap;
+                imgRow.addView(iv, ip);
+            }
+            text.addView(imgWrap);
+        }
 
         // 底部一行：时间 · 地区 [作者赞过]，右边是点赞数
         LinearLayout metaRow = Ui.row(c);

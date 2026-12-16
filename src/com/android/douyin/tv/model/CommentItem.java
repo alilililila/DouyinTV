@@ -23,6 +23,8 @@ public class CommentItem {
     public String replyToUserName = "";
     /** 接口随一级评论一起返回的前几条回复，展开时先垫着，不够再拉二级接口。 */
     public final List<CommentItem> preview = new ArrayList<>();
+    /** 评论附带的图片地址（最多 9 张）。 */
+    public final List<String> images = new ArrayList<>();
 
     public CommentItem() {}
 

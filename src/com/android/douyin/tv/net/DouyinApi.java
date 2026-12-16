@@ -996,16 +996,17 @@ public final class DouyinApi {
         if (c == null) return null;
         String cid = c.optString("cid", "");
         String text = c.optString("text", "").trim();
+        java.util.List<String> images = commentImages(c);
         if (text.isEmpty()) {
             // 纯表情 / 图片评论没有文字，别直接丢掉
-            JSONArray images = c.optJSONArray("image_list");
-            if (images != null && images.length() > 0) text = "[图片]";
+            if (!images.isEmpty()) text = "[图片]";
             else if (c.optJSONObject("sticker") != null || !cid.isEmpty()) text = "[表情]";
         }
         if (text.isEmpty()) return null;
         com.android.douyin.tv.model.CommentItem item = new com.android.douyin.tv.model.CommentItem();
         item.id = cid;
         item.text = com.android.douyin.tv.util.DouyinEmoji.decode(text);
+        item.images.addAll(images);
         item.digg = c.optLong("digg_count", 0L);
         item.replies = c.optInt("reply_comment_total", 0);
         item.createTime = c.optLong("create_time", 0L);
@@ -1028,6 +1029,35 @@ public final class DouyinApi {
                 || (authorSecUid != null && !authorSecUid.isEmpty() && authorSecUid.equals(secUid));
         item.replyToUserName = c.optString("reply_to_username", "").trim();
         return item;
+    }
+
+    /** 评论图片：image_list 里每张图取一个 http 地址，最多 9 张（和抖音九宫格一致）。 */
+    private static java.util.List<String> commentImages(JSONObject c) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        JSONArray list = c.optJSONArray("image_list");
+        if (list == null) return out;
+        for (int i = 0; i < list.length() && out.size() < 9; i++) {
+            JSONObject img = list.optJSONObject(i);
+            if (img == null) continue;
+            String url = com.android.douyin.tv.model.Aweme.firstUrl(img);
+            if (url.isEmpty()) url = firstHttp(img.optJSONArray("download_url_list"));
+            if (url.isEmpty()) url = com.android.douyin.tv.model.Aweme.firstUrl(img.optJSONObject("origin_url"));
+            if (url.isEmpty()) {
+                String u = img.optString("url", img.optString("image_url", ""));
+                if (u.startsWith("http")) url = u;
+            }
+            if (!url.isEmpty()) out.add(url);
+        }
+        return out;
+    }
+
+    private static String firstHttp(JSONArray list) {
+        if (list == null) return "";
+        for (int i = 0; i < list.length(); i++) {
+            String u = list.optString(i, "");
+            if (u.startsWith("http")) return u;
+        }
+        return "";
     }
 
     /** Fallback: public iesdouyin share page, no signature required. */

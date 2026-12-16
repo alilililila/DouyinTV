@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -43,9 +44,15 @@ public final class ShareDialog {
         LinearLayout panel = CardDialog.panel(activity);
         panel.setGravity(Gravity.CENTER_VERTICAL);
 
-        // 左侧：标题 + 视频信息卡片 + 扫码引导 + 关闭按钮
+        // 左侧：标题 + 视频信息卡片 + 扫码引导
         LinearLayout left = Ui.column(activity);
-        left.addView(Ui.bold(activity, "扫码分享视频", 22, Ui.TEXT));
+        // 标题行：左边标题，右边和评论侧栏同一个 X 关闭图标
+        LinearLayout headerRow = Ui.row(activity);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow.addView(Ui.bold(activity, "扫码分享视频", 22, Ui.TEXT), Ui.lp(0, -2, 1f));
+        View closeBtn = CardDialog.closeIconButton(activity);
+        headerRow.addView(closeBtn);
+        left.addView(headerRow);
 
         LinearLayout preview = Ui.row(activity);
         preview.setGravity(Gravity.CENTER_VERTICAL);
@@ -91,9 +98,6 @@ public final class ShareDialog {
         linkView.setSingleLine(true);
         linkView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         left.addView(linkView, Ui.margin(-1, -2, 0, Ui.dp(activity, 6), 0, 0));
-
-        TextView closeBtn = CardDialog.closeButton(activity);
-        left.addView(closeBtn, Ui.margin(Ui.dp(activity, 136), Ui.dp(activity, 42), 0, Ui.dp(activity, 18), 0, 0));
 
         LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, -2, 1f);
         leftLp.rightMargin = Ui.dp(activity, 26);

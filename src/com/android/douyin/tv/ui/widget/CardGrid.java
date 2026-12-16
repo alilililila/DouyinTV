@@ -56,6 +56,8 @@ public class CardGrid extends LinearLayout {
     private boolean autoBatch = true;
     private android.view.ViewTreeObserver.OnGlobalFocusChangeListener focusWatcher;
     private boolean pendingRebuild;
+    private boolean loadingMore;
+    private LoadMoreFoot loadingFoot;
 
     public CardGrid(Context c) {
         super(c);
@@ -139,6 +141,7 @@ public class CardGrid extends LinearLayout {
         data.clear();
         if (cards != null) data.addAll(cards);
         shown = 0;
+        loadingMore = false;
         removeAllViews();
         if (lastWidth > 0) addBatch();
     }
@@ -152,7 +155,24 @@ public class CardGrid extends LinearLayout {
     public void clear() {
         data.clear();
         shown = 0;
+        loadingMore = false;
         removeAllViews();
+    }
+
+    /** 翻页请求进行中：在网格末尾挂加载小标，新数据回来传 false 摘掉。 */
+    public void setLoadingMore(boolean loading) {
+        if (loadingMore == loading) return;
+        loadingMore = loading;
+        if (loading && loadingFoot == null) loadingFoot = new LoadMoreFoot(getContext());
+        if (loadingFoot == null) return;
+        if (loadingFoot.getParent() == this) removeView(loadingFoot);
+        if (loadingMore) addView(loadingFoot, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    }
+
+    private void syncLoadingFoot() {
+        if (!loadingMore || loadingFoot == null) return;
+        if (loadingFoot.getParent() == this) removeView(loadingFoot);
+        addView(loadingFoot, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     }
 
     public static final class Metrics {
@@ -233,6 +253,8 @@ public class CardGrid extends LinearLayout {
 
     private void addBatch() {
         if (data.isEmpty()) return;
+        // 加载标先摘下来，免得被当成最后一行往下拼卡片；加完本批再挂回末尾
+        if (loadingFoot != null && loadingFoot.getParent() == this) removeView(loadingFoot);
         // 首批只铺三行：冷启动时一次解码二十多张封面会拖慢首屏，剩下的由滚动/聚焦补批
         int step = Math.max(Math.min(batch, cols * 3), cols);
         int rem = step % cols;
@@ -257,6 +279,7 @@ public class CardGrid extends LinearLayout {
             col = (col + 1) % cols;
         }
         shown = end;
+        syncLoadingFoot();
     }
 
     private LinearLayout.LayoutParams cardParams(int col) {

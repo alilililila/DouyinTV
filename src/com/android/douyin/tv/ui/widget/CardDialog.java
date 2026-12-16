@@ -9,9 +9,10 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
+import com.android.douyin.tv.ui.IconView;
 import com.android.douyin.tv.ui.Ui;
 
 /** 播放页弹出的圆角卡片：分享、设置共用同一套面板底色、圆角、描边、遮罩和关闭按钮。 */
@@ -26,23 +27,24 @@ final class CardDialog {
         return panel;
     }
 
-    static TextView closeButton(Activity a) {
-        TextView btn = Ui.bold(a, "关闭", 15, Ui.TEXT);
-        btn.setGravity(Gravity.CENTER);
-        btn.setFocusable(true);
-        btn.setFocusableInTouchMode(true);
-        btn.setClickable(true);
-        Ui.padding(btn, 22, 10, 22, 10);
-        Runnable paint = () -> {
-            boolean focused = btn.isFocused();
-            btn.setBackground(focused
-                    ? Ui.round(a, Ui.ACCENT, 12)
-                    : Ui.roundStroke(a, Ui.SURFACE_2, 12, Ui.SEPARATOR, 1));
-            btn.setTextColor(focused ? Ui.ON_ACCENT : Ui.TEXT);
+    /** 关闭按钮：和评论侧栏同一个 X 图标圆钮，遥控焦点有高亮。 */
+    static FrameLayout closeIconButton(Activity a) {
+        final FrameLayout box = new FrameLayout(a);
+        box.setClickable(true);
+        box.setFocusable(true);
+        box.setContentDescription("关闭");
+        com.android.douyin.tv.compat.Compat.noFocusHighlight(box);
+        final IconView icon = new IconView(a, IconView.CLOSE, 18);
+        icon.setFocusable(false);
+        box.addView(icon, new FrameLayout.LayoutParams(Ui.dp(a, 18), Ui.dp(a, 18), Gravity.CENTER));
+        final Runnable paint = () -> {
+            boolean focused = box.hasFocus();
+            box.setBackground(focused ? Ui.round(a, Ui.ACCENT, 17) : Ui.round(a, Ui.FILL_2, 17));
+            icon.setColor(focused ? Ui.ON_ACCENT : 0xFFE6E6E6);
         };
         paint.run();
-        btn.setOnFocusChangeListener((v, hasFocus) -> paint.run());
-        return btn;
+        box.setOnFocusChangeListener((v, hasFocus) -> paint.run());
+        return box;
     }
 
     /** 透明窗口 + 遮罩的卡片对话框，关掉时按外部传进来的回调恢复焦点。 */
