@@ -251,6 +251,8 @@ public class VideoPage extends FrameLayout {
     private long lastTickSec = -1;
     private boolean tickerRunning;
     private boolean chromeVisible = false;
+    /** 触屏版双指放大后的沉浸态：所有菜单隐藏，只剩视频画面。 */
+    private boolean touchImmersive;
     private boolean spinnerScheduled;
     public boolean liked;
 
@@ -1463,23 +1465,26 @@ public class VideoPage extends FrameLayout {
         foot.setGravity(Gravity.CENTER_VERTICAL);
         // 还有没显示完的（已拉到的或服务器还有下一页）才显示「展开更多」
         if (!t.loading && (t.hasMore || t.shown < t.replies.size())) {
-            View moreBtn = replyAction(c, "展开更多", v -> expandMoreReplies(t));
+            View moreBtn = replyAction(c, "展开更多", false, v -> expandMoreReplies(t));
             foot.addView(moreBtn);
             t.replyViews.add(moreBtn);
         }
-        View collapse = replyAction(c, "收起回复", v -> collapseThread(t));
+        View collapse = replyAction(c, "收起回复", true, v -> collapseThread(t));
         LinearLayout.LayoutParams clp = Ui.lpm(-2, -2);
         if (foot.getChildCount() > 0) clp.leftMargin = Ui.dp(c, 18);
         foot.addView(collapse, clp);
         t.replyViews.add(collapse);
-        col.addView(foot);
+        // 和上面评论行里的「展开 N 条回复」左对齐（评论行 10 + 头像 36 + 间距 10）
+        LinearLayout.LayoutParams flp = Ui.lp(-1, -2);
+        flp.leftMargin = Ui.dp(c, 28);
+        col.addView(foot, flp);
         LinearLayout.LayoutParams cp = Ui.lp(-1, -2);
         cp.leftMargin = Ui.dp(c, 28);
         t.repliesCol.addView(col, cp);
     }
 
-    /** 回复区底部的小按钮：文字 + 向下小箭头（展开更多 / 收起回复）。 */
-    private View replyAction(Context c, String label, View.OnClickListener click) {
+    /** 回复区底部的小按钮：文字 + 小箭头（收起用上折号，展开更多用下折号）。 */
+    private View replyAction(Context c, String label, boolean up, View.OnClickListener click) {
         LinearLayout box = Ui.row(c);
         box.setGravity(Gravity.CENTER_VERTICAL);
         box.setFocusable(true);
@@ -1488,7 +1493,7 @@ public class VideoPage extends FrameLayout {
         box.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 8));
         box.addView(Ui.text(c, label, 12f, 0x99FFFFFF, false));
         IconView arrow = new IconView(c, IconView.CHEVRON_RIGHT, 10);
-        arrow.setRotation(90f);
+        arrow.setRotation(up ? -90f : 90f);
         arrow.setColor(0xCCFFFFFF);
         LinearLayout.LayoutParams alp = Ui.lpm(Ui.dp(c, 10), Ui.dp(c, 10));
         alp.leftMargin = Ui.dp(c, 3);
@@ -3042,6 +3047,12 @@ public class VideoPage extends FrameLayout {
     /** 切换播放条显示方式后立即生效。 */
     public void applyChromeSettings() {
         if (seekFlashActive) return;   // 快进提示还在亮，等它自己收
+        if (touchImmersive) {
+            seek.animate().cancel();
+            seek.setAlpha(0f);
+            seek.setVisibility(INVISIBLE);
+            return;
+        }
         if (isImagePost()) {
             // 图文没有进度可言，任何模式下都不显示进度条
             seek.animate().cancel();
@@ -3064,6 +3075,7 @@ public class VideoPage extends FrameLayout {
     }
 
     private void applyChromeVisibilityNow(boolean visible, boolean notifyHost) {
+        if (visible) touchImmersive = false;
         chromeVisible = visible;
         setControlsFocusable(visible);
         float a = visible ? 1f : 0f;
@@ -3084,6 +3096,7 @@ public class VideoPage extends FrameLayout {
     }
 
     public void showChrome(boolean autoHide) {
+        touchImmersive = false;
         boolean opening = !chromeVisible;
         handler.removeCallbacks(hideChromeTask);
         chromeVisible = true;
@@ -3135,6 +3148,25 @@ public class VideoPage extends FrameLayout {
         boolean hadFocus = hasControlFocus();
         applyChromeVisibilityNow(false, wasVisible);
         if (restoreFocus && hadFocus && actions != null) actions.onChromeHidden();
+    }
+
+    /** 触屏版双指放大：隐藏所有菜单（控制层、右侧按钮、标题、进度条），只剩视频画面；单击或切视频后恢复。 */
+    public void hideChromeByPinch() {
+        if (!Ui.hasTouch(getContext()) || touchImmersive) return;
+        touchImmersive = true;
+        handler.removeCallbacks(hideChromeTask);
+        boolean wasVisible = chromeVisible;
+        chromeVisible = false;
+        setControlsFocusable(false);
+        for (View v : chromeGroup()) {
+            v.animate().cancel();
+            v.setAlpha(0f);
+            v.setVisibility(INVISIBLE);
+        }
+        seek.animate().cancel();
+        seek.setAlpha(0f);
+        seek.setVisibility(INVISIBLE);
+        if (wasVisible && actions != null) actions.onChromeVisibilityChanged(false);
     }
 
     /** 按确认键唤出控制层，默认聚焦中间的播放/暂停按钮。 */

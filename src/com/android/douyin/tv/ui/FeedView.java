@@ -580,11 +580,13 @@ public class FeedView extends FrameLayout {
     // ------------------------------------------------------------ touch
 
     /** 触摸手势：横滑拖进度、单击暂停、长按倍速、竖滑跟手切换。遥控器路径完全不受影响。 */
-    private static final int TOUCH_IDLE = 0, TOUCH_SEEK = 1, TOUCH_VERT = 2;
+    private static final int TOUCH_IDLE = 0, TOUCH_SEEK = 1, TOUCH_VERT = 2, TOUCH_PINCH = 3;
     private int touchMode = TOUCH_IDLE;
     private float touchDownX, touchDownY;
     private long seekBasePos, seekSpan, lastSeekAt;
     private boolean seekResume, longSpeedOn, swallowTouch;
+    private float pinchStartDist;
+    private boolean pinchHidChrome;
 
     private final Runnable longSpeedTask = new Runnable() {
         @Override public void run() {
@@ -597,6 +599,31 @@ public class FeedView extends FrameLayout {
             showSpeedHud("2× 倍速播放中");
         }
     };
+
+    /** 第二根手指落下：把进行中的单击/长按/滑动/拖动全部收掉，切到双指手势。 */
+    private void beginPinch(MotionEvent e, VideoPage page) {
+        handler.removeCallbacks(longSpeedTask);
+        if (longSpeedOn && page != null) page.setTempSpeed(0f);
+        longSpeedOn = false;
+        hideSpeedHud();
+        if (touchMode == TOUCH_VERT && page != null) {
+            page.animate().translationY(0f).setDuration(120).start();
+        } else if (touchMode == TOUCH_SEEK && page != null) {
+            if (page.isImagePost()) page.imageDragEnd(0f);
+            else if (seekResume) page.play();
+            hideSeekHudDelayed();
+        }
+        touchMode = TOUCH_PINCH;
+        pinchHidChrome = false;
+        pinchStartDist = pinchDistance(e);
+    }
+
+    private static float pinchDistance(MotionEvent e) {
+        if (e.getPointerCount() < 2) return 0f;
+        float dx = e.getX(0) - e.getX(1);
+        float dy = e.getY(0) - e.getY(1);
+        return (float) Math.sqrt(dx * dx + dy * dy);
+    }
 
     private boolean handleTouch(MotionEvent e) {
         if (overlayOpen()) return false;
@@ -639,6 +666,11 @@ public class FeedView extends FrameLayout {
             return true;
         }
         switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (e.getPointerCount() >= 2) beginPinch(e, page);
+                return true;
+            case MotionEvent.ACTION_POINTER_UP:
+                return true;
             case MotionEvent.ACTION_DOWN:
                 swallowTouch = false;
                 touchDownX = e.getX();
@@ -653,6 +685,16 @@ public class FeedView extends FrameLayout {
                 handler.postDelayed(longSpeedTask, 300);
                 return true;
             case MotionEvent.ACTION_MOVE: {
+                // 双指手势：放大（两指张开）→ 隐藏所有菜单，只剩视频画面
+                if (touchMode == TOUCH_PINCH || e.getPointerCount() >= 2) {
+                    if (touchMode != TOUCH_PINCH) beginPinch(e, page);
+                    float d = pinchDistance(e);
+                    if (!pinchHidChrome && pinchStartDist > 0 && d > pinchStartDist * 1.25f) {
+                        pinchHidChrome = true;
+                        if (page != null) page.hideChromeByPinch();
+                    }
+                    return true;
+                }
                 // 长按倍速期间手指怎么动都不算手势：不能拖进度，也不能上下切换
                 if (longSpeedOn) return true;
                 float dx = e.getX() - touchDownX;
@@ -696,6 +738,10 @@ public class FeedView extends FrameLayout {
             }
             case MotionEvent.ACTION_UP: {
                 handler.removeCallbacks(longSpeedTask);
+                if (touchMode == TOUCH_PINCH) {
+                    touchMode = TOUCH_IDLE;
+                    return true;
+                }
                 float dx = e.getX() - touchDownX;
                 float dy = e.getY() - touchDownY;
                 float slop = Ui.dp(this, 14);

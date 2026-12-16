@@ -927,7 +927,21 @@ public final class DouyinApi {
             p.put("whale_cut_token", "");
             p.put("cut_version", "1");
             p.put("msToken", cookies.get("msToken"));
-            JSONObject o = json(getJson(HOST, "/aweme/v1/web/comment/list/", p, HOST + "/video/" + awemeId, false));
+            JSONObject o = null;
+            try {
+                o = json(getJson(HOST, "/aweme/v1/web/comment/list/", p, HOST + "/video/" + awemeId, false));
+            } catch (Exception ignored) {
+            }
+            if (o == null || o.optInt("status_code", 0) != 0) {
+                // Web 评论接口未登录或风控时段常返回空包 / 非 0：降级走 iesdouyin 公共评论接口（上游同款兜底）
+                Map<String, String> fp = new LinkedHashMap<>();
+                fp.put("aweme_id", awemeId);
+                fp.put("cursor", String.valueOf(Math.max(0L, cursor)));
+                fp.put("count", String.valueOf(Math.max(10, Math.min(30, count))));
+                Http.Resp fr = Http.get("https://www.iesdouyin.com/web/api/v2/comment/list/?" + Http.query(fp),
+                        Http.map("User-Agent", MOBILE_UA, "Referer", HOST + "/video/" + awemeId), null);
+                o = json(fr);
+            }
             if (o != null) {
                 // 抖音偶尔不给 cursor（只给 has_more）：按已加载条数往后推，翻页不会卡在第一页
                 long next = o.optLong("cursor", 0L);
@@ -960,7 +974,8 @@ public final class DouyinApi {
         return page;
     }
 
-    /** 某条评论下的二级回复一页（展开内联回复时按游标拉，一次默认只取 5 条，少触发风控）。 */
+    /** 某条评论下的二级回复一页（展开内联回复时按游标拉，一次默认只取 5 条，少触发风控）。
+     *  风控/抖动的空响应重试几次，参数复用同一份。 */
     public CommentPage commentReplies(String awemeId, String commentId, String authorUid,
                                       String authorSecUid, int count, long cursor) {
         CommentPage page = new CommentPage();
@@ -975,13 +990,19 @@ public final class DouyinApi {
             p.put("item_type", "0");
             String ms = cookies.get("msToken");
             if (ms != null && !ms.isEmpty()) p.put("msToken", ms);
-            JSONObject o = json(getJson(HOST, "/aweme/v1/web/comment/list/reply/", p,
-                    HOST + "/video/" + awemeId, false));
-            if (o != null) {
-                long next = o.optLong("cursor", 0L);
-                page.cursor = next > cursor ? next : cursor + 5;
-                page.hasMore = (o.optBoolean("has_more", false) || o.optInt("has_more", 0) == 1)
-                        && o.optJSONArray("comments") != null;
+            String referer = HOST + "/video/" + awemeId;
+            for (int attempt = 0; attempt < 3; attempt++) {
+                if (attempt > 0) {
+                    try {
+                        Thread.sleep(320L * attempt);
+                    } catch (InterruptedException ie) {
+                        break;
+                    }
+                }
+                page.items.clear();
+                page.hasMore = false;
+                JSONObject o = json(getJson(HOST, "/aweme/v1/web/comment/list/reply/", p, referer, false));
+                if (o == null) continue;
                 JSONArray arr = o.optJSONArray("comments");
                 if (arr != null) {
                     for (int i = 0; i < arr.length(); i++) {
@@ -989,6 +1010,12 @@ public final class DouyinApi {
                                 parseComment(arr.optJSONObject(i), authorUid, authorSecUid);
                         if (item != null) page.items.add(item);
                     }
+                }
+                if (!page.items.isEmpty()) {
+                    long next = o.optLong("cursor", 0L);
+                    page.cursor = next > cursor ? next : cursor + 5;
+                    page.hasMore = o.optBoolean("has_more", false) || o.optInt("has_more", 0) == 1;
+                    break;
                 }
             }
         } catch (Exception ignored) {
@@ -1016,6 +1043,7 @@ public final class DouyinApi {
         item.digg = c.optLong("digg_count", 0L);
         item.replies = c.optInt("reply_comment_total", 0);
         item.createTime = c.optLong("create_time", 0L);
+        if (item.createTime == 0L) item.createTime = c.optLong("createTime", 0L);
         String ip = c.optString("ip_label", "").trim();
         if (ip.startsWith("IP属地：") || ip.startsWith("IP属地:")) ip = ip.substring(5).trim();
         item.ipLabel = ip;
