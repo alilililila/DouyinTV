@@ -956,13 +956,7 @@ public class MainActivity extends Activity implements FeedView.Host {
             }
 
             @Override public void refreshFeedSources() {
-                // 开关一变，两个流的构成就不同了：清空重拉，别让旧列表里的图文残留
-                feed.clearItems();
-                feedRequestVersion++;
-                followRequestVersion++;
-                if (followFeed != null) followFeed.clearItems();
-                loadFeed();
-                if (selected == TAB_FOLLOW) loadFollow(true);
+                MainActivity.this.onRefreshFeedSources();
             }
 
             @Override public void onTabStep(int dir) {
@@ -1040,12 +1034,14 @@ public class MainActivity extends Activity implements FeedView.Host {
     }
 
     @Override
-    public void onOpenSettings() {
-        if (isFinishing() || isDestroyed()) return;
-        selectTab(TAB_ME, true);
-        final ShellPage me = pages[TAB_ME];
-        // selectTab 自己会排一次聚焦，这里排在它后面，最终停在设置列表
-        if (me instanceof MePage) me.post(() -> ((MePage) me).openSettingsTab(null));
+    public void onRefreshFeedSources() {
+        // 开关一变，两个流的构成就不同了：清空重拉，别让旧列表里的图文残留
+        feed.clearItems();
+        feedRequestVersion++;
+        followRequestVersion++;
+        if (followFeed != null) followFeed.clearItems();
+        loadFeed();
+        if (selected == TAB_FOLLOW) loadFollow(true);
     }
 
     @Override

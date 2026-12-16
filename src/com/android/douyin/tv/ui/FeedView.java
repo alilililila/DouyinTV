@@ -47,8 +47,8 @@ public class FeedView extends FrameLayout {
         void onToggleFullscreen();
         void onPlaybackError(Aweme a);
         default void onChromeVisibilityChanged(boolean visible) {}
-        /** 卡片右侧「设置」：直接去「我的-设置」，全应用只维护那一套设置界面。 */
-        default void onOpenSettings() {}
+        /** 设置卡片里改了「播放流显示图文」：宿主把已拉的列表作废重拉。 */
+        default void onRefreshFeedSources() {}
         /** 触屏版右侧面板（评论/创作者）开合：宿主把顶部菜单也收进左侧。 */
         default void onSidePanelChanged(boolean open) {}
     }
@@ -189,7 +189,7 @@ public class FeedView extends FrameLayout {
                 @Override public void onControls() { openMenu(); }
                 @Override public void onPlaybackSettings() {
                     if (current() == null || overlayOpen()) return;
-                    if (host != null) host.onOpenSettings();
+                    openSettingsCard();
                 }
                 @Override public void onDanmakuSettings() {
                     if (current() == null || overlayOpen()) return;
@@ -1415,7 +1415,7 @@ public class FeedView extends FrameLayout {
                 break;
             case 3:
                 closeMenu(false);
-                if (host != null) host.onOpenSettings();
+                openSettingsCard();
                 break;
             case 4:
                 closeMenu(true);
@@ -1432,6 +1432,21 @@ public class FeedView extends FrameLayout {
             default:
                 closeMenu(true);
         }
+    }
+
+    /** 右下角三点「设置」：弹出和分享卡片同样式的设置卡片，全部设置项都在里面（和「我的-设置」共用一套）。 */
+    private void openSettingsCard() {
+        if (!(getContext() instanceof android.app.Activity)) return;
+        com.android.douyin.tv.ui.widget.SettingsCard.show((android.app.Activity) getContext(),
+                new com.android.douyin.tv.ui.widget.SettingsCard.Host() {
+                    @Override public void applyQualitySetting() { FeedView.this.applyQualitySetting(); }
+                    @Override public void refreshPlaybackSettings() { FeedView.this.refreshPlaybackSettings(); }
+                    @Override public void refreshDanmakuSettings() { FeedView.this.refreshDanmakuSettings(); }
+                    @Override public void refreshFeedSources() {
+                        if (host != null) host.onRefreshFeedSources();
+                    }
+                    @Override public void toast(String msg) { flash(msg); }
+                }, FeedView.this::requestFocus);
     }
 
     private void closeMenu(boolean resume) {
@@ -1577,7 +1592,10 @@ public class FeedView extends FrameLayout {
             cur.diggCount = updated.diggCount;
             cur.commentCount = updated.commentCount;
             cur.shareCount = updated.shareCount;
+            cur.userCollected = updated.userCollected;
+            cur.collectCount = updated.collectCount;
             pages[curSlot].setDigg(cur.diggCount, cur.userDigged == 1);
+            pages[curSlot].setCollect(cur.collectCount, cur.userCollected == 1);
         }
     }
 

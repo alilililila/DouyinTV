@@ -4,13 +4,9 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -36,11 +32,6 @@ public final class ShareDialog {
     }
 
     private ShareDialog(Activity activity, Aweme video) {
-        dialog = new Dialog(activity);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setCanceledOnTouchOutside(true);
-        Ui.closeOnBack(dialog);
-
         String shareUrl = (video.images ? "https://www.douyin.com/note/" : "https://www.douyin.com/video/")
                 + video.id;
 
@@ -49,10 +40,8 @@ public final class ShareDialog {
         int qrPad = Ui.dp(activity, 12);
         int qrBoxSize = qrSize + qrPad * 2;
 
-        LinearLayout panel = Ui.row(activity);
+        LinearLayout panel = CardDialog.panel(activity);
         panel.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.padding(panel, 30, 26, 30, 26);
-        panel.setBackground(Ui.roundStroke(activity, Ui.SURFACE, 20, Ui.SEPARATOR, 1));
 
         // 左侧：标题 + 视频信息卡片 + 扫码引导 + 关闭按钮
         LinearLayout left = Ui.column(activity);
@@ -103,7 +92,7 @@ public final class ShareDialog {
         linkView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         left.addView(linkView, Ui.margin(-1, -2, 0, Ui.dp(activity, 6), 0, 0));
 
-        TextView closeBtn = buildCloseButton(activity);
+        TextView closeBtn = CardDialog.closeButton(activity);
         left.addView(closeBtn, Ui.margin(Ui.dp(activity, 136), Ui.dp(activity, 42), 0, Ui.dp(activity, 18), 0, 0));
 
         LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -133,41 +122,10 @@ public final class ShareDialog {
 
         panel.addView(right, new LinearLayout.LayoutParams(qrBoxSize, -2));
 
-        dialog.setContentView(panel, new ViewGroup.LayoutParams(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT));
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setLayout(dialogWidth, WindowManager.LayoutParams.WRAP_CONTENT);
-            window.setDimAmount(0.72f);
-        }
-        dialog.setOnKeyListener((d, code, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_UP && code == KeyEvent.KEYCODE_BACK) {
-                d.dismiss();
-                return true;
-            }
-            return false;
-        });
-
+        dialog = CardDialog.create(activity, panel, dialogWidth,
+                ViewGroup.LayoutParams.WRAP_CONTENT, null);
         closeBtn.setOnClickListener(v -> dialog.dismiss());
         closeBtn.post(closeBtn::requestFocus);
-    }
-
-    private static TextView buildCloseButton(Activity activity) {
-        TextView btn = Ui.bold(activity, "关闭", 15, Ui.TEXT);
-        btn.setGravity(Gravity.CENTER);
-        btn.setFocusable(true);
-        btn.setFocusableInTouchMode(true);
-        btn.setClickable(true);
-        Runnable paint = () -> {
-            boolean focused = btn.isFocused();
-            btn.setBackground(focused
-                    ? Ui.round(activity, Ui.ACCENT, 12)
-                    : Ui.roundStroke(activity, Ui.SURFACE_2, 12, Ui.SEPARATOR, 1));
-            btn.setTextColor(focused ? Ui.ON_ACCENT : Ui.TEXT);
-        };
-        paint.run();
-        btn.setOnFocusChangeListener((v, hasFocus) -> paint.run());
-        return btn;
     }
 
     private void open() {

@@ -148,6 +148,8 @@ public class PlayerActivity extends Activity implements FeedView.Host {
             target.diggCount = fresh.diggCount;
             target.commentCount = fresh.commentCount;
             target.shareCount = fresh.shareCount;
+            target.userCollected = fresh.userCollected;
+            target.collectCount = fresh.collectCount;
             if (feed != null) feed.refreshCurrentMeta(target);
         });
     }

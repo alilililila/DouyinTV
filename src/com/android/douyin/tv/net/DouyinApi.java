@@ -913,7 +913,8 @@ public final class DouyinApi {
     }
 
     /** 评论列表（结构化：昵称、头像、正文、点赞），供播放页评论面板用。cursor = 0 取第一页。 */
-    public CommentPage commentList(String awemeId, int count, long cursor) {
+    public CommentPage commentList(String awemeId, String authorUid, String authorSecUid,
+                                   int count, long cursor) {
         CommentPage page = new CommentPage();
         if (awemeId == null || awemeId.isEmpty()) return page;
         try {
@@ -937,39 +938,16 @@ public final class DouyinApi {
                     for (int i = 0; i < arr.length(); i++) {
                         JSONObject c = arr.optJSONObject(i);
                         if (c == null) continue;
-                        String text = c.optString("text", "");
-                        if (text == null || text.trim().isEmpty()) continue;
-                        com.android.douyin.tv.model.CommentItem item = new com.android.douyin.tv.model.CommentItem();
-                        item.id = c.optString("cid", "");
-                        item.text = text.trim();
-                        item.digg = c.optLong("digg_count", 0L);
-                        item.replies = c.optInt("reply_comment_total", 0);
-                        item.createTime = c.optLong("create_time", 0L);
-                        item.ipLabel = c.optString("ip_label", "");
-                        JSONObject user = c.optJSONObject("user");
-                        if (user != null) {
-                            item.nick = user.optString("nickname", "");
-                            item.avatar = com.android.douyin.tv.model.Aweme.firstUrl(user.optJSONObject("avatar_thumb"));
-                        }
-                        // 一级评论自带的前几条回复：二级接口拿不到时直接用它
+                        com.android.douyin.tv.model.CommentItem item = parseComment(c, authorUid, authorSecUid);
+                        if (item == null) continue;
+                        // 一级评论自带的前几条回复：展开时先垫着，二级接口返回后再替换
                         JSONArray rp = c.optJSONArray("reply_comment");
                         if (rp == null) rp = c.optJSONArray("reply_comments");
                         if (rp != null) {
                             for (int k = 0; k < rp.length(); k++) {
-                                JSONObject rc = rp.optJSONObject(k);
-                                if (rc == null) continue;
-                                String rt = rc.optString("text", "");
-                                if (rt == null || rt.trim().isEmpty()) continue;
-                                com.android.douyin.tv.model.CommentItem r = new com.android.douyin.tv.model.CommentItem();
-                                r.id = rc.optString("cid", "");
-                                r.text = rt.trim();
-                                r.digg = rc.optLong("digg_count", 0L);
-                                JSONObject ru = rc.optJSONObject("user");
-                                if (ru != null) {
-                                    r.nick = ru.optString("nickname", "");
-                                    r.avatar = com.android.douyin.tv.model.Aweme.firstUrl(ru.optJSONObject("avatar_thumb"));
-                                }
-                                item.preview.add(r);
+                                com.android.douyin.tv.model.CommentItem r =
+                                        parseComment(rp.optJSONObject(k), authorUid, authorSecUid);
+                                if (r != null) item.preview.add(r);
                             }
                             if (item.replies <= 0) item.replies = item.preview.size();
                         }
@@ -982,8 +960,9 @@ public final class DouyinApi {
         return page;
     }
 
-    /** 某条评论下的回复列表（点开二级评论用）。 */
-    public List<com.android.douyin.tv.model.CommentItem> commentReplies(String awemeId, String commentId, int count) {
+    /** 某条评论下的回复列表（展开内联回复时拉取）。 */
+    public List<com.android.douyin.tv.model.CommentItem> commentReplies(String awemeId, String commentId,
+                                                                       String authorUid, String authorSecUid, int count) {
         List<com.android.douyin.tv.model.CommentItem> out = new ArrayList<>();
         if (awemeId == null || awemeId.isEmpty() || commentId == null || commentId.isEmpty()) return out;
         try {
@@ -1000,29 +979,55 @@ public final class DouyinApi {
                 JSONArray arr = o.optJSONArray("comments");
                 if (arr != null) {
                     for (int i = 0; i < arr.length(); i++) {
-                        JSONObject c = arr.optJSONObject(i);
-                        if (c == null) continue;
-                        String text = c.optString("text", "");
-                        if (text == null || text.trim().isEmpty()) continue;
-                        com.android.douyin.tv.model.CommentItem item = new com.android.douyin.tv.model.CommentItem();
-                        item.id = c.optString("cid", "");
-                        item.text = text.trim();
-                        item.digg = c.optLong("digg_count", 0L);
-                        item.replies = c.optInt("reply_comment_total", 0);
-                        item.createTime = c.optLong("create_time", 0L);
-                        item.ipLabel = c.optString("ip_label", "");
-                        JSONObject user = c.optJSONObject("user");
-                        if (user != null) {
-                            item.nick = user.optString("nickname", "");
-                            item.avatar = com.android.douyin.tv.model.Aweme.firstUrl(user.optJSONObject("avatar_thumb"));
-                        }
-                        out.add(item);
+                        com.android.douyin.tv.model.CommentItem item =
+                                parseComment(arr.optJSONObject(i), authorUid, authorSecUid);
+                        if (item != null) out.add(item);
                     }
                 }
             }
         } catch (Exception ignored) {
         }
         return out;
+    }
+
+    /** 一条评论 / 二级回复的公共解析：作者标签、作者赞过、回复对象、[表情] 文本都在这里处理。 */
+    private static com.android.douyin.tv.model.CommentItem parseComment(JSONObject c,
+                                                                         String authorUid, String authorSecUid) {
+        if (c == null) return null;
+        String cid = c.optString("cid", "");
+        String text = c.optString("text", "").trim();
+        if (text.isEmpty()) {
+            // 纯表情 / 图片评论没有文字，别直接丢掉
+            JSONArray images = c.optJSONArray("image_list");
+            if (images != null && images.length() > 0) text = "[图片]";
+            else if (c.optJSONObject("sticker") != null || !cid.isEmpty()) text = "[表情]";
+        }
+        if (text.isEmpty()) return null;
+        com.android.douyin.tv.model.CommentItem item = new com.android.douyin.tv.model.CommentItem();
+        item.id = cid;
+        item.text = com.android.douyin.tv.util.DouyinEmoji.decode(text);
+        item.digg = c.optLong("digg_count", 0L);
+        item.replies = c.optInt("reply_comment_total", 0);
+        item.createTime = c.optLong("create_time", 0L);
+        String ip = c.optString("ip_label", "").trim();
+        if (ip.startsWith("IP属地：") || ip.startsWith("IP属地:")) ip = ip.substring(5).trim();
+        item.ipLabel = ip;
+        item.authorDigged = c.optInt("is_author_digged", 0) == 1 || c.optBoolean("is_author_digged", false);
+        String uid = "";
+        String secUid = "";
+        JSONObject user = c.optJSONObject("user");
+        if (user != null) {
+            item.nick = user.optString("nickname", "");
+            item.avatar = com.android.douyin.tv.model.Aweme.firstUrl(user.optJSONObject("avatar_thumb"));
+            uid = com.android.douyin.tv.model.Aweme.optId(user, "uid");
+            secUid = user.optString("sec_uid", "");
+        }
+        item.isAuthor = "作者".equals(c.optString("label_text", "").trim())
+                || c.optInt("label_type", 0) == 1
+                || (authorUid != null && !authorUid.isEmpty() && authorUid.equals(uid))
+                || (authorSecUid != null && !authorSecUid.isEmpty() && authorSecUid.equals(secUid));
+        item.replyToUserName = c.optString("reply_to_username", "").trim();
+        return item;
     }
 
     /** Fallback: public iesdouyin share page, no signature required. */

@@ -55,6 +55,11 @@ public final class UpdateManager {
         listener = l;
     }
 
+    /** 当前监听者：设置卡片临时接管刷新时先存下来，关掉后还原。 */
+    public static Runnable listener() {
+        return listener;
+    }
+
     private static void notifyListener() {
         Runnable l = listener;
         if (l != null) MAIN.post(l);
