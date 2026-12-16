@@ -416,7 +416,7 @@ public class FeedView extends FrameLayout {
         if (curPage != null && curPage.isCommentsOpen()) {
             if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_ESCAPE) {
                 if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
-                    if (!curPage.commentBack()) curPage.closeComments();
+                    curPage.closeComments();
                 }
                 return true;
             }
@@ -485,7 +485,7 @@ public class FeedView extends FrameLayout {
         return cur != null && (cur.isCommentsOpen() || cur.isCreatorOpen() || cur.isMixOpen());
     }
 
-    /** 按返回键关右侧面板：二级回复先回一级，返回 true 表示还没关干净。 */
+    /** 按返回键关右侧面板：创作者 / 合集 / 评论直接关掉。 */
     public boolean backComments() {
         VideoPage cur = pages[curSlot];
         if (cur == null) return false;
@@ -498,7 +498,6 @@ public class FeedView extends FrameLayout {
             return false;
         }
         if (!cur.isCommentsOpen()) return false;
-        if (cur.commentBack()) return true;
         cur.closeComments();
         return false;
     }

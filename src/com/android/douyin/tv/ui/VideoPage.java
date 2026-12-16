@@ -175,16 +175,21 @@ public class VideoPage extends FrameLayout {
     private static final class CommentThread {
         final com.android.douyin.tv.model.CommentItem root;
         final View row;
-        final TextView hint;
+        /** 评论行下面的「展开 N 条回复」那一行：展开后整行隐藏。 */
+        final View expandRow;
         final LinearLayout repliesCol;
         final List<com.android.douyin.tv.model.CommentItem> replies = new ArrayList<>();
         final List<View> replyViews = new ArrayList<>();
-        boolean expanded, fetched, loading;
+        boolean expanded, loading, hasMore;
+        /** 当前显示前几条回复（每次「展开更多」只多显示 5 条）。 */
+        int shown;
+        long cursor;
 
-        CommentThread(com.android.douyin.tv.model.CommentItem root, View row, TextView hint, LinearLayout repliesCol) {
+        CommentThread(com.android.douyin.tv.model.CommentItem root, View row, View expandRow,
+                      LinearLayout repliesCol) {
             this.root = root;
             this.row = row;
-            this.hint = hint;
+            this.expandRow = expandRow;
             this.repliesCol = repliesCol;
         }
     }
@@ -1395,9 +1400,12 @@ public class VideoPage extends FrameLayout {
         repliesCol.setVisibility(GONE);
         TextView hint = Ui.text(c, "", 12f, 0x99FFFFFF, false);
         View row = commentRow(ci, false, hint);
-        final CommentThread t = new CommentThread(ci, row, hint, repliesCol);
-        // 一级接口自带的前几条回复先垫着，展开时不够再拉二级接口
+        View expandRow = hint.getParent() instanceof View ? (View) hint.getParent() : null;
+        final CommentThread t = new CommentThread(ci, row, expandRow, repliesCol);
+        // 一级接口自带的前几条回复先垫着，不够再拉二级接口
         t.replies.addAll(ci.preview);
+        t.shown = Math.min(5, t.replies.size());
+        t.hasMore = ci.replies > t.replies.size();
         commentThreads.add(t);
         commentFocus.add(row);
         row.setOnClickListener(v -> {
@@ -1415,24 +1423,26 @@ public class VideoPage extends FrameLayout {
 
     private void expandThread(final CommentThread t) {
         t.expanded = true;
+        if (t.expandRow != null) t.expandRow.setVisibility(GONE);
         t.repliesCol.setVisibility(VISIBLE);
+        if (t.replies.isEmpty() && t.hasMore && !t.loading) {
+            loadThreadReplies(t, true);
+            return;
+        }
         paintThreadReplies(t);
         rebuildCommentFocus();
-        if (!t.fetched && (t.replies.size() < t.root.replies || t.replies.isEmpty())) {
-            loadThreadReplies(t);
-        }
     }
 
     private void collapseThread(CommentThread t) {
         boolean hadFocus = t.repliesCol.hasFocus();
         t.expanded = false;
         t.repliesCol.setVisibility(GONE);
-        if (t.hint != null) t.hint.setText("展开 " + Ui.count(t.root.replies) + " 条回复");
+        if (t.expandRow != null) t.expandRow.setVisibility(VISIBLE);
         rebuildCommentFocus();
         if (hadFocus) t.row.requestFocus();
     }
 
-    /** 回复区：回复列表直接排在评论下方（不再画左侧竖线），尾部是收起按钮。 */
+    /** 回复区：回复列表直接排在评论下方（不再画左侧竖线），底部是「展开更多 ⌄ / 收起回复 ⌄」。 */
     private void paintThreadReplies(final CommentThread t) {
         Context c = getContext();
         t.repliesCol.removeAllViews();
@@ -1443,39 +1453,95 @@ public class VideoPage extends FrameLayout {
             loading.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
             col.addView(loading, Ui.lp(-1, -2));
         }
-        for (int i = 0; i < t.replies.size(); i++) {
+        int count = Math.min(t.shown, t.replies.size());
+        for (int i = 0; i < count; i++) {
             View rr = commentRow(t.replies.get(i), true, null);
             t.replyViews.add(rr);
             col.addView(rr, Ui.lp(-1, -2));
         }
-        TextView collapse = Ui.text(c, "收起回复", 12f, 0x99FFFFFF, false);
-        collapse.setFocusable(true);
-        collapse.setClickable(true);
-        com.android.douyin.tv.compat.Compat.noFocusHighlight(collapse);
-        collapse.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 8));
-        collapse.setOnClickListener(v -> collapseThread(t));
+        LinearLayout foot = Ui.row(c);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        // 还有没显示完的（已拉到的或服务器还有下一页）才显示「展开更多」
+        if (!t.loading && (t.hasMore || t.shown < t.replies.size())) {
+            View moreBtn = replyAction(c, "展开更多", v -> expandMoreReplies(t));
+            foot.addView(moreBtn);
+            t.replyViews.add(moreBtn);
+        }
+        View collapse = replyAction(c, "收起回复", v -> collapseThread(t));
+        LinearLayout.LayoutParams clp = Ui.lpm(-2, -2);
+        if (foot.getChildCount() > 0) clp.leftMargin = Ui.dp(c, 18);
+        foot.addView(collapse, clp);
         t.replyViews.add(collapse);
-        col.addView(collapse);
+        col.addView(foot);
         LinearLayout.LayoutParams cp = Ui.lp(-1, -2);
         cp.leftMargin = Ui.dp(c, 28);
         t.repliesCol.addView(col, cp);
-        if (t.hint != null) t.hint.setText("收起");
     }
 
-    /** 展开时先用一级接口带的几条回复，不够再拉二级接口（风控返回空就保留现有的）。 */
-    private void loadThreadReplies(final CommentThread t) {
+    /** 回复区底部的小按钮：文字 + 向下小箭头（展开更多 / 收起回复）。 */
+    private View replyAction(Context c, String label, View.OnClickListener click) {
+        LinearLayout box = Ui.row(c);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setFocusable(true);
+        box.setClickable(true);
+        com.android.douyin.tv.compat.Compat.noFocusHighlight(box);
+        box.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 8));
+        box.addView(Ui.text(c, label, 12f, 0x99FFFFFF, false));
+        IconView arrow = new IconView(c, IconView.CHEVRON_RIGHT, 10);
+        arrow.setRotation(90f);
+        arrow.setColor(0xCCFFFFFF);
+        LinearLayout.LayoutParams alp = Ui.lpm(Ui.dp(c, 10), Ui.dp(c, 10));
+        alp.leftMargin = Ui.dp(c, 3);
+        box.addView(arrow, alp);
+        box.setOnClickListener(click);
+        return box;
+    }
+
+    /** 点「展开更多」：先用已经拉到的，没存货再按游标拉下一页 5 条。 */
+    private void expandMoreReplies(final CommentThread t) {
+        if (t.loading) return;
+        if (t.shown < t.replies.size()) {
+            t.shown = Math.min(t.replies.size(), t.shown + 5);
+            paintThreadReplies(t);
+            rebuildCommentFocus();
+            return;
+        }
+        if (t.hasMore) loadThreadReplies(t, false);
+    }
+
+    /** 拉二级回复一页（5 条）：先合并去重，再只多放出 5 条；风控返回空就停住。 */
+    private void loadThreadReplies(final CommentThread t, final boolean firstPage) {
         final Aweme a = item;
         if (a == null || t.loading || t.root.id == null || t.root.id.isEmpty()) return;
+        if (firstPage) t.cursor = 0;
+        final long cursor = t.cursor;
         t.loading = true;
         paintThreadReplies(t);
         rebuildCommentFocus();
-        Async.run(() -> App.get().api().commentReplies(a.id, t.root.id, a.authorUid, a.authorSecUid, 30),
-                (list, err) -> {
+        Async.run(() -> App.get().api().commentReplies(a.id, t.root.id, a.authorUid, a.authorSecUid, 5, cursor),
+                (page, err) -> {
                     t.loading = false;
-                    t.fetched = list != null && !list.isEmpty();
-                    if (list != null && !list.isEmpty()) {
-                        t.replies.clear();
-                        t.replies.addAll(list);
+                    if (page != null && !page.items.isEmpty()) {
+                        java.util.Set<String> seen = new java.util.HashSet<>();
+                        for (int i = 0; i < t.replies.size(); i++) {
+                            if (!t.replies.get(i).id.isEmpty()) seen.add(t.replies.get(i).id);
+                        }
+                        int added = 0;
+                        for (int i = 0; i < page.items.size(); i++) {
+                            com.android.douyin.tv.model.CommentItem r = page.items.get(i);
+                            if (r.id.isEmpty() || seen.add(r.id)) {
+                                t.replies.add(r);
+                                added++;
+                            }
+                        }
+                        t.cursor = page.cursor;
+                        t.hasMore = page.hasMore;
+                        if (t.root.replies > 0 && t.replies.size() >= t.root.replies) t.hasMore = false;
+                        // 接口没理会游标反复给同一页时，别让用户一直点空请求
+                        if (added == 0 && cursor > 0) t.hasMore = false;
+                        t.shown = Math.min(t.replies.size(), t.shown + 5);
+                    } else {
+                        t.hasMore = false;
                     }
                     // 面板关掉再打开也要把「正在加载」换成结果，所以不检查 commentsOpen/gen
                     if (!t.expanded) return;
@@ -1528,24 +1594,6 @@ public class VideoPage extends FrameLayout {
         return false;
     }
 
-    /** 返回键：有展开的回复先全部收起。返回 true 表示还留在面板内。 */
-    public boolean commentBack() {
-        boolean any = false;
-        for (int i = 0; i < commentThreads.size(); i++) {
-            CommentThread t = commentThreads.get(i);
-            if (t.expanded) {
-                t.expanded = false;
-                t.repliesCol.setVisibility(GONE);
-                if (t.hint != null) t.hint.setText("展开 " + Ui.count(t.root.replies) + " 条回复");
-                any = true;
-            }
-        }
-        if (!any) return false;
-        rebuildCommentFocus();
-        focusCommentRow(activeRow);
-        return true;
-    }
-
     /** 面板顶部：评论标题 + 居中的评论条数。 */
     private void paintCommentHead() {
         if (commentTitle != null) {
@@ -1568,8 +1616,7 @@ public class VideoPage extends FrameLayout {
     }
 
     /**
-     * 一条评论行。isReply 为二级回复（头像小一号）；hint 不为空时是「展开 N 条回复 / 收起」那行，
-     * 展开/收起的文字由外部更新。
+     * 一条评论行。isReply 为二级回复（头像小一号）；hint 不为空时带一行「展开 N 条回复」（展开后整行隐藏）。
      */
     private View commentRow(com.android.douyin.tv.model.CommentItem ci, boolean isReply, TextView hint) {
         final Context c = getContext();
@@ -1646,7 +1693,10 @@ public class VideoPage extends FrameLayout {
                 ImageView iv = new ImageView(c);
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 iv.setBackgroundColor(Ui.SURFACE_2);
-                com.android.douyin.tv.util.Images.load(ci.images.get(i), iv, sz, Ui.dp(c, 6));
+                final String imgUrl = ci.images.get(i);
+                iv.setContentDescription("评论图片");
+                iv.setOnClickListener(v -> showCommentImage(imgUrl));
+                com.android.douyin.tv.util.Images.load(imgUrl, iv, sz, Ui.dp(c, 6));
                 LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(sz, sz);
                 if (i % 3 != 0) ip.leftMargin = gap;
                 if (i >= 3) ip.topMargin = gap;
@@ -1715,6 +1765,34 @@ public class VideoPage extends FrameLayout {
         row.setOnFocusChangeListener((v, has) ->
                 v.setBackground(Ui.round(c, has ? 0x14FFFFFF : 0x00000000, 10)));
         return row;
+    }
+
+    /** 点评论配图：全屏黑底看大图，点画面或按返回键关闭。 */
+    private void showCommentImage(String url) {
+        if (url == null || url.isEmpty()) return;
+        Context ctx = getContext();
+        if (!(ctx instanceof android.app.Activity)) return;
+        android.app.Activity act = (android.app.Activity) ctx;
+        if (act.isFinishing()) return;
+        final android.app.Dialog dialog = new android.app.Dialog(
+                act, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        FrameLayout root = new FrameLayout(act);
+        root.setBackgroundColor(0xFF000000);
+        ImageView iv = new ImageView(act);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        android.util.DisplayMetrics dm = act.getResources().getDisplayMetrics();
+        com.android.douyin.tv.util.Images.load(url, iv, Math.max(dm.widthPixels, dm.heightPixels), 0);
+        root.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        root.setOnClickListener(v -> dialog.dismiss());
+        dialog.setContentView(root);
+        Ui.closeOnBack(dialog);
+        dialog.show();
+        android.view.Window win = dialog.getWindow();
+        if (win != null) {
+            win.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+            win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF000000));
+        }
     }
 
     /** 评论时间：今年内只显示月-日，和抖音大屏一致；兼容服务端给毫秒的情况。 */

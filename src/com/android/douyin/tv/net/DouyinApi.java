@@ -960,34 +960,40 @@ public final class DouyinApi {
         return page;
     }
 
-    /** 某条评论下的回复列表（展开内联回复时拉取）。 */
-    public List<com.android.douyin.tv.model.CommentItem> commentReplies(String awemeId, String commentId,
-                                                                       String authorUid, String authorSecUid, int count) {
-        List<com.android.douyin.tv.model.CommentItem> out = new ArrayList<>();
-        if (awemeId == null || awemeId.isEmpty() || commentId == null || commentId.isEmpty()) return out;
+    /** 某条评论下的二级回复一页（展开内联回复时按游标拉，一次默认只取 5 条，少触发风控）。 */
+    public CommentPage commentReplies(String awemeId, String commentId, String authorUid,
+                                      String authorSecUid, int count, long cursor) {
+        CommentPage page = new CommentPage();
+        if (awemeId == null || awemeId.isEmpty() || commentId == null || commentId.isEmpty()) return page;
         try {
             Map<String, String> p = base();
             p.put("item_id", awemeId);
             p.put("comment_id", commentId);
-            p.put("cursor", "0");
-            p.put("count", String.valueOf(Math.max(10, Math.min(50, count))));
+            p.put("cut_version", "1");
+            p.put("cursor", String.valueOf(Math.max(0L, cursor)));
+            p.put("count", String.valueOf(Math.max(5, Math.min(20, count))));
             p.put("item_type", "0");
-            p.put("msToken", cookies.get("msToken"));
+            String ms = cookies.get("msToken");
+            if (ms != null && !ms.isEmpty()) p.put("msToken", ms);
             JSONObject o = json(getJson(HOST, "/aweme/v1/web/comment/list/reply/", p,
                     HOST + "/video/" + awemeId, false));
             if (o != null) {
+                long next = o.optLong("cursor", 0L);
+                page.cursor = next > cursor ? next : cursor + 5;
+                page.hasMore = (o.optBoolean("has_more", false) || o.optInt("has_more", 0) == 1)
+                        && o.optJSONArray("comments") != null;
                 JSONArray arr = o.optJSONArray("comments");
                 if (arr != null) {
                     for (int i = 0; i < arr.length(); i++) {
                         com.android.douyin.tv.model.CommentItem item =
                                 parseComment(arr.optJSONObject(i), authorUid, authorSecUid);
-                        if (item != null) out.add(item);
+                        if (item != null) page.items.add(item);
                     }
                 }
             }
         } catch (Exception ignored) {
         }
-        return out;
+        return page;
     }
 
     /** 一条评论 / 二级回复的公共解析：作者标签、作者赞过、回复对象、[表情] 文本都在这里处理。 */
