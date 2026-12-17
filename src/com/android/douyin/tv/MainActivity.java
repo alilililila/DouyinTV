@@ -556,11 +556,13 @@ public class MainActivity extends Activity implements FeedView.Host {
         switchingTab = true;
         touchChromeHidden = false;
         try {
-            if (index != selected || (index != TAB_FEED && pages[index] == null)) {
+            boolean changed = index != selected || (index != TAB_FEED && pages[index] == null);
+            if (changed) {
                 selected = index;
                 streamChromeVisible = false;
                 if (index == TAB_FEED) showFeed();
                 else showPage(index);
+                fadeInTabContent(index);
                 // 游客可以随便逛：未登录不拦「我的」和「关注」，登录入口在页面里
             }
             dockOpen = !enterContent;
@@ -597,6 +599,15 @@ public class MainActivity extends Activity implements FeedView.Host {
         } finally {
             switchingTab = false;
         }
+    }
+
+    /** 切 tab 的内容淡入：和页内播放层收起时的淡出同一时长、同一条曲线。 */
+    private void fadeInTabContent(int index) {
+        View target = index == TAB_FEED ? feed : pageHost;
+        if (target == null) return;
+        target.animate().cancel();
+        target.setAlpha(0f);
+        target.animate().alpha(1f).setDuration(150).setInterpolator(Ui.ease()).start();
     }
 
     private void showFeed() {

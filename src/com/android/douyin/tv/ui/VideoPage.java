@@ -142,15 +142,7 @@ public class VideoPage extends FrameLayout {
     private boolean commentLoadingMore;
     private String commentLoadedId = "";
     /** 触屏版：右侧创作者面板（和评论面板同一位置，二选一）。 */
-    private FrameLayout creatorPanel;
-    private LinearLayout creatorBody;
-    private boolean creatorOpen;
-    private String creatorSecUid = "";
-    /** 创作者面板的作品：滚到底按 postPage 的 max_cursor 继续拉，追加进同一份列表。 */
-    private final List<Aweme> creatorPosts = new ArrayList<>();
-    private long creatorCursor;
-    private boolean creatorHasMore;
-    private boolean creatorLoadingMore;
+    private CreatorPanel creatorPanel;
     /** 触屏版：右侧合集面板（集数列表），与评论/创作者同一位置。 */
     private FrameLayout mixPanel;
     private LinearLayout mixBody;
@@ -161,8 +153,8 @@ public class VideoPage extends FrameLayout {
     private long mixCursor;
     private boolean mixHasMore;
     private boolean mixLoadingMore;
-    /** 三个可翻页面板的「加载更多」小标，各留一只复用。 */
-    private LoadMoreFoot commentFoot, creatorFoot, mixFoot;
+    /** 可翻页面板的「加载更多」小标，各留一只复用。 */
+    private LoadMoreFoot commentFoot, mixFoot;
     private String mixSuffix = "";
     private Ui.IconButton mixButton;
     /** 一级评论 + 每条下面内联展开的回复（和抖音一样在评论行下方展开）。 */
@@ -656,7 +648,7 @@ public class VideoPage extends FrameLayout {
 
     public void openComments() {
         if (commentsOpen) return;
-        if (creatorOpen) closeCreatorPanel();
+        if (isCreatorOpen()) closeCreatorPanel();
         if (mixOpen) closeMixPanel();
         ensureCommentPanel();
         applyCommentLayout(true);
@@ -687,8 +679,8 @@ public class VideoPage extends FrameLayout {
         commentGeneration++;
         if (commentFoot != null) commentFoot.hide();
         slidePanel(commentPanel, false);
-        applyCommentLayout(creatorOpen);
-        if (actions != null) actions.onSidePanelChanged(creatorOpen);
+        applyCommentLayout(isCreatorOpen());
+        if (actions != null) actions.onSidePanelChanged(isCreatorOpen());
         if (!requestFocus()) {
             android.view.ViewParent p = getParent();
             if (p instanceof View) ((View) p).requestFocus();
@@ -698,7 +690,7 @@ public class VideoPage extends FrameLayout {
     // ------------------------------------------------------------ 创作者面板（触屏版）
 
     public boolean isCreatorOpen() {
-        return creatorOpen;
+        return creatorPanel != null && creatorPanel.isOpen();
     }
 
     public boolean creatorPanelContains(float fx, float fy) {
@@ -717,32 +709,10 @@ public class VideoPage extends FrameLayout {
                 && fy >= y && fy <= y + mixPanel.getHeight();
     }
 
-    private void ensureCreatorPanel() {
-        if (creatorPanel != null) return;
-        Context c = getContext();
-        creatorPanel = new FrameLayout(c);
-        creatorPanel.setVisibility(GONE);
-        // 触屏版侧栏不透明，电视版保持原来的层次
-        creatorPanel.setBackgroundColor(Ui.hasTouch(c) ? 0xFF161719 : 0xF2161719);
-        FocusScrollView sv = new FocusScrollView(c);
-        sv.setFillViewport(true);
-        sv.setVerticalScrollBarEnabled(false);
-        // 滚到接近底部继续拉该作者的下一页作品
-        sv.setOnNearBottom(this::loadMoreCreator);
-        creatorBody = Ui.column(c);
-        // 网格要贴边铺满，所以外层不留边，头部自己带内边距
-        Ui.padding(creatorBody, 0, 0, 0, 24);
-        sv.addView(creatorBody, new FrameLayout.LayoutParams(-1, -2));
-        creatorPanel.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-        addView(creatorPanel, new FrameLayout.LayoutParams(
-                creatorPanelWidth(), -1, Gravity.END));
-    }
-
-    /** 右侧面板（评论 / 创作者 / 合集）统一宽度：小屏直接撑满全屏；否则最宽 380dp，窄屏按屏宽比例收。 */
+    /** 右侧面板（评论 / 合集）统一宽度：小屏直接撑满全屏；否则最宽 380dp，窄屏按屏宽比例收。 */
     private int sidePanelWidth() {
         Context c = getContext();
         int sw = getResources().getDisplayMetrics().widthPixels;
-        // 触摸设备屏幕不够宽（不足 1000dp）时侧栏直接铺满全屏，正文区不再挤成一条
         if (Ui.hasTouch(c) && sw < Ui.dp(c, 1000)) return sw;
         return Math.min(Ui.dp(c, 380), Math.round(sw * COMMENT_PANEL_RATIO));
     }
@@ -754,16 +724,35 @@ public class VideoPage extends FrameLayout {
         return Ui.hasTouch(c) && sidePanelWidth() >= sw;
     }
 
-    /** 创作者侧栏保持旧版窄面板（最宽 380dp / 屏宽 34%），作品卡片才会跟着缩小对齐，不按竖屏整屏铺开。 */
-    private int creatorPanelWidth() {
-        Context c = getContext();
-        int sw = c.getResources().getDisplayMetrics().widthPixels;
-        return Math.min(Ui.dp(c, 380), Math.round(sw * COMMENT_PANEL_RATIO));
+    private void ensureCreatorPanel() {
+        if (creatorPanel != null) return;
+        creatorPanel = new CreatorPanel(getContext(), new CreatorPanel.Listener() {
+            @Override public void onPick(List<Aweme> posts, int index, View src) {
+                if (actions != null) actions.onCreatorPostPicked(posts, index, src);
+            }
+
+            @Override public void onOpenChanged(boolean open) {
+                if (open) {
+                    applyCommentLayout(true);
+                    if (actions != null) actions.onSidePanelChanged(true);
+                    return;
+                }
+                applyCommentLayout(commentsOpen);
+                if (actions != null) actions.onSidePanelChanged(commentsOpen);
+                if (!requestFocus()) {
+                    android.view.ViewParent p = getParent();
+                    if (p instanceof View) ((View) p).requestFocus();
+                }
+            }
+        });
+        addView(creatorPanel, new FrameLayout.LayoutParams(
+                CreatorPanel.panelWidth(getContext()), -1, Gravity.END));
     }
 
     private void openCreatorPanel() {
-        if (creatorOpen) return;
-        String secUid = item == null || item.authorSecUid == null ? "" : item.authorSecUid.trim();
+        if (isCreatorOpen()) return;
+        Aweme a = item;
+        String secUid = a == null || a.authorSecUid == null ? "" : a.authorSecUid.trim();
         if (secUid.isEmpty()) {
             if (actions != null) actions.onProfile();
             return;
@@ -771,39 +760,18 @@ public class VideoPage extends FrameLayout {
         if (commentsOpen) closeComments();
         if (mixOpen) closeMixPanel();
         ensureCreatorPanel();
-        creatorOpen = true;
-        creatorSecUid = secUid;
-        applyCommentLayout(true);
-        creatorPanel.bringToFront();
-        slidePanel(creatorPanel, true);
-        if (actions != null) actions.onSidePanelChanged(true);
-        renderCreatorLoading();
-        loadCreator(secUid);
+        creatorPanel.open(secUid, a == null ? "" : a.authorName,
+                a == null ? "" : a.authorAvatar,
+                a != null && a.authorFollowerCount > 0 ? a.authorFollowerCount : -1);
     }
 
     public void closeCreatorPanel() {
-        if (!creatorOpen) return;
-        creatorOpen = false;
-        creatorSecUid = "";
-        if (creatorFoot != null) creatorFoot.hide();
-        slidePanel(creatorPanel, false);
-        applyCommentLayout(commentsOpen);
-        if (actions != null) actions.onSidePanelChanged(commentsOpen);
-        if (!requestFocus()) {
-            android.view.ViewParent p = getParent();
-            if (p instanceof View) ((View) p).requestFocus();
-        }
+        if (creatorPanel != null) creatorPanel.close();
     }
 
     /** 点了面板里的作品，要立刻进全屏：面板不播滑出动画，画面当场复位。 */
     private void closeCreatorPanelNow() {
-        if (!creatorOpen) return;
-        creatorOpen = false;
-        creatorSecUid = "";
-        if (creatorFoot != null) creatorFoot.hide();
-        hidePanelNow(creatorPanel);
-        resetMediaLayout();
-        if (actions != null) actions.onSidePanelChanged(false);
+        if (creatorPanel != null) creatorPanel.closeNow();
     }
 
     /** 面板当场收起：不播滑出动画，位置/画面一并复位。 */
@@ -813,177 +781,6 @@ public class VideoPage extends FrameLayout {
         panel.setTranslationX(0f);
         panel.setVisibility(GONE);
     }
-
-    private void renderCreatorLoading() {
-        Context c = getContext();
-        creatorBody.removeAllViews();
-        Aweme a = item;
-        // 加载态先按 feed 自带的作者信息占住头部，接口慢或被风控时也不空着
-        ProfileHeader header = new ProfileHeader(c);
-        header.bind(a == null ? "" : a.authorName, a == null ? "" : a.authorAvatar, "",
-                "", -1, -1, a != null && a.authorFollowerCount > 0 ? a.authorFollowerCount : -1,
-                "", "", "");
-        creatorBody.addView(header, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 14)));
-        DouyinLoader bar = new DouyinLoader(c);
-        LinearLayout.LayoutParams bp = Ui.lpm(Ui.dp(c, 30), Ui.dp(c, 30));
-        bp.gravity = Gravity.CENTER_HORIZONTAL;
-        bp.topMargin = Ui.dp(c, 10);
-        creatorBody.addView(bar, bp);
-    }
-
-    /** 创作者面板和作者主页是同一组接口，缓存也共用一份（见 ProfileCache）。 */
-    private void loadCreator(final String secUid) {
-        com.android.douyin.tv.util.ProfileCache.fetch(secUid, (id, p, page) -> {
-            if (!creatorOpen || !id.equals(creatorSecUid)) return;
-            renderCreator(id, p, page);
-        });
-    }
-
-    private void renderCreator(String secUid, com.android.douyin.tv.model.UserProfile p,
-                               com.android.douyin.tv.net.DouyinApi.AwemePage page) {
-        if (!creatorOpen || !secUid.equals(creatorSecUid)) return;
-        {
-            Context c = getContext();
-            List<Aweme> posts = new ArrayList<>();
-            if (page != null && page.items != null) posts.addAll(page.items);
-
-            creatorBody.removeAllViews();
-            Aweme cur = item;
-            // 资料没拿到时，用作品列表里作者自带的那份信息兜底（feed/post 接口本来就带，零额外请求）
-            Aweme sample = null;
-            if (p == null) {
-                if (cur != null && secUid.equals(cur.authorSecUid)) sample = cur;
-                else {
-                    for (Aweme a : posts) {
-                        if (secUid.equals(a.authorSecUid)) { sample = a; break; }
-                    }
-                }
-            }
-            String name = p != null && p.nickname != null && !p.nickname.isEmpty() ? p.nickname
-                    : (sample != null && !sample.authorName.isEmpty() ? sample.authorName
-                    : (cur == null ? "" : cur.authorName));
-            String avatar = p != null && p.avatar != null && !p.avatar.isEmpty() ? p.avatar
-                    : (sample != null && !sample.authorAvatar.isEmpty() ? sample.authorAvatar
-                    : (cur == null ? "" : cur.authorAvatar));
-            // 资料没拿到时只有粉丝数能就地拿到；拿不到就传负数让位显示占位横线
-            long fans = p != null ? p.followers
-                    : (sample != null ? sample.authorFollowerCount : (cur == null ? 0L : cur.authorFollowerCount));
-            ProfileHeader header = new ProfileHeader(c);
-            header.bind(name, avatar, p == null ? "" : p.cover, p == null ? "" : p.uniqueId,
-                    p == null ? -1 : p.likes, p == null ? -1 : p.following,
-                    p != null ? p.followers : (fans > 0 ? fans : -1),
-                    p == null ? "" : p.signature, p == null ? "" : p.ip, p == null ? "" : p.gender);
-            creatorBody.addView(header, Ui.lp(-1, -2));
-
-            // 分页状态跟着首屏一起更新：后面滚到底就按这个游标继续拉
-            creatorPosts.clear();
-            creatorPosts.addAll(posts);
-            creatorCursor = page == null ? 0L : page.nextCursor;
-            creatorHasMore = page != null && page.hasMore && page.nextCursor > 0;
-            creatorLoadingMore = false;
-
-            if (posts.isEmpty()) {
-                TextView empty = Ui.text(c, "这个作者暂时没有可播放的作品", 13, Ui.TEXT_3, false);
-                creatorBody.addView(empty, Ui.margin(-1, -2, Ui.dp(c, 22), Ui.dp(c, 10), Ui.dp(c, 22), 0));
-                return;
-            }
-            addCreatorCards(c, 0);
-        }
-    }
-
-    /**
-     * 三列铺卡片（大屏抖音的样子：卡片之间不留缝、直角、右边贴边）。
-     * from 不在整行开头时先撤掉那条不完整的行再重排，末列用权重补齐避免取整留缝。
-     */
-    private void addCreatorCards(Context c, int from) {
-        int panelW = creatorPanelWidth();
-        int cardW = Math.max(1, panelW / 3);
-        int cardH = Math.round(cardW * 4f / 3f);
-        int start = from - from % 3;
-        if (start < from && creatorBody.getChildCount() > 0) {
-            creatorBody.removeViewAt(creatorBody.getChildCount() - 1);
-        }
-        LinearLayout row = null;
-        for (int i = start; i < creatorPosts.size(); i++) {
-            if (i % 3 == 0) {
-                row = Ui.row(c);
-                row.setClipChildren(false);
-                creatorBody.addView(row, Ui.lp(-1, -2));
-            }
-            final int index = i;
-            View card = creatorCard(c, creatorPosts.get(i), cardW, cardH);
-            card.setOnClickListener(v -> {
-                // 先把要播的列表推下去（触摸版会从这张卡片展开到全屏），再把面板直接收起
-                if (actions != null) actions.onCreatorPostPicked(creatorPosts, index, v);
-                closeCreatorPanelNow();
-            });
-            boolean lastCol = (i % 3 == 2) || i == creatorPosts.size() - 1;
-            row.addView(card, Ui.lp(lastCol ? 0 : cardW, cardH, lastCol ? 1f : 0f));
-            if (i % 3 == 2) row = null;
-        }
-    }
-
-    /** 创作者面板滚到底：按 max_cursor 再拉 18 条，只追加新卡片，已渲染的行不动。 */
-    private void loadMoreCreator() {
-        if (!creatorOpen || creatorLoadingMore || !creatorHasMore) return;
-        final String secUid = creatorSecUid;
-        final long cursor = creatorCursor;
-        creatorLoadingMore = true;
-        if (creatorFoot == null) creatorFoot = new LoadMoreFoot(getContext());
-        creatorFoot.showIn(creatorBody);
-        Async.run(() -> App.get().api().postPage(secUid, cursor), (page, error) -> {
-            creatorLoadingMore = false;
-            if (!creatorOpen || !secUid.equals(creatorSecUid)) return;
-            if (creatorFoot != null) creatorFoot.hide();
-            if (page == null || page.items.isEmpty()) {
-                creatorHasMore = false;
-                return;
-            }
-            creatorHasMore = page.hasMore && page.nextCursor > cursor;
-            creatorCursor = page.nextCursor;
-            int from = creatorPosts.size();
-            java.util.Set<String> seen = new java.util.HashSet<>();
-            for (Aweme a : creatorPosts) seen.add(a.id);
-            for (Aweme a : page.items) {
-                if (a != null && seen.add(a.id)) creatorPosts.add(a);
-            }
-            addCreatorCards(getContext(), from);
-        });
-    }
-
-    /** 创作者面板里的作品卡：只有封面，和"我的"页、作者页的卡片保持一致。 */
-    private View creatorCard(Context c, Aweme a, int w, int h) {
-        FrameLayout box = new FrameLayout(c);
-        box.setFocusable(true);
-        box.setClickable(true);
-        box.setClipChildren(true);
-        com.android.douyin.tv.compat.Compat.noFocusHighlight(box);
-
-        android.widget.ImageView iv = new android.widget.ImageView(c);
-        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        iv.setBackgroundColor(Ui.SKELETON);
-        box.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-        // 和「我的」页同一张封面（Aweme.poster），原来这里取原始封面，画面和列表页对不上
-        String cover = a.poster();
-        if (cover != null && !cover.isEmpty()) com.android.douyin.tv.util.Images.load(cover, iv, w, 0);
-
-        // 左下角点赞数：和「我的」页、作者页的卡片同一种样式（白心 + 数字 + 投影）
-        if (a.diggCount > 0) {
-            LinearLayout digg = com.android.douyin.tv.ui.widget.PosterCard.buildDiggBadge(c);
-            com.android.douyin.tv.ui.widget.PosterCard.setDiggText(digg, Ui.count(a.diggCount));
-            FrameLayout.LayoutParams dp = new FrameLayout.LayoutParams(-2, -2,
-                    Gravity.BOTTOM | Gravity.LEFT);
-            int m = Ui.dp(c, 7);
-            dp.leftMargin = m;
-            dp.bottomMargin = m;
-            box.addView(digg, dp);
-        }
-
-        box.setOnFocusChangeListener((v, has) ->
-                v.setBackground(has ? Ui.roundStroke(c, 0x00000000, 0, 0xFFFFFFFF, 2) : null));
-        return box;
-    }
-
     // ------------------------------------------------------------ 合集面板
 
     private void ensureMixPanel() {
@@ -1019,7 +816,7 @@ public class VideoPage extends FrameLayout {
         Aweme a = item;
         if (a == null || a.mixId == null || a.mixId.isEmpty() || mixOpen) return;
         if (commentsOpen) closeComments();
-        if (creatorOpen) closeCreatorPanel();
+        if (isCreatorOpen()) closeCreatorPanel();
         ensureMixPanel();
         mixOpen = true;
         mixPlayingName = a.mixName == null ? "" : a.mixName.trim();
@@ -1904,7 +1701,7 @@ public class VideoPage extends FrameLayout {
             if (commentPanel != null) commentPanel.setVisibility(GONE);
             // 换作品时直接复位，不走让位动画
             resetMediaLayout();
-            if (actions != null) actions.onSidePanelChanged(creatorOpen || mixOpen);
+            if (actions != null) actions.onSidePanelChanged(isCreatorOpen() || mixOpen);
         }
         boolean sameItem = item != null && a != null && item.id.equals(a.id);
         item = a;
@@ -2412,7 +2209,7 @@ public class VideoPage extends FrameLayout {
         if (!Ui.hasTouch(getContext())) return;
         final int sw = getResources().getDisplayMetrics().widthPixels;
         final int from = mediaClipWidth > 0 ? mediaClipWidth : sw;
-        final int panelW = creatorOpen ? creatorPanelWidth() : sidePanelWidth();
+        final int panelW = isCreatorOpen() ? CreatorPanel.panelWidth(getContext()) : sidePanelWidth();
         final int to = open
                 ? Math.max(Ui.dp(getContext(), 160), sw - panelW)
                 : sw;

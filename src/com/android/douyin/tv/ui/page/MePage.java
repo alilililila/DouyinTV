@@ -394,6 +394,11 @@ public class MePage extends ShellPage {
         if (index < 3 && failed[index]) failed[index] = false;
         ensureTabLoaded(index);
         renderContent();
+        if (contentHost != null) {
+            contentHost.animate().cancel();
+            contentHost.setAlpha(0f);
+            contentHost.animate().alpha(1f).setDuration(150).setInterpolator(Ui.ease()).start();
+        }
     }
 
     // ------------------------------------------------------------ 触摸版左右滑动切换分区

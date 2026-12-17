@@ -23,6 +23,7 @@ import com.android.douyin.tv.model.Friend;
 import com.android.douyin.tv.model.LiveRoom;
 import com.android.douyin.tv.model.UserProfile;
 import com.android.douyin.tv.net.DouyinApi;
+import com.android.douyin.tv.ui.CreatorPanel;
 import com.android.douyin.tv.ui.DouyinLoader;
 import com.android.douyin.tv.ui.IconView;
 import com.android.douyin.tv.ui.InlinePlayer;
@@ -30,11 +31,9 @@ import com.android.douyin.tv.ui.Ui;
 import com.android.douyin.tv.ui.VideoPage;
 import com.android.douyin.tv.ui.widget.CardGrid;
 import com.android.douyin.tv.ui.widget.FocusScrollView;
-import com.android.douyin.tv.ui.widget.ProfileHeader;
 import com.android.douyin.tv.ui.widget.RoundFrame;
 import com.android.douyin.tv.util.Async;
 import com.android.douyin.tv.util.Images;
-import com.android.douyin.tv.util.ProfileCache;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -63,18 +62,8 @@ public class FollowPage extends ShellPage {
     private boolean loadedOnce;
     private boolean showingLogin;
     private boolean showingContent;
-    // 触摸版创作者侧栏：左边页面收缩，右边滑出作者资料 + 作品
-    private FrameLayout creatorPanel;
-    private LinearLayout creatorBody;
-    private CardGrid creatorGrid;
-    private boolean creatorOpen;
-    private String creatorSecUid = "";
-    private String creatorName = "";
-    private String creatorAvatar = "";
-    private final List<Aweme> creatorPosts = new ArrayList<>();
-    private long creatorCursor;
-    private boolean creatorHasMore;
-    private boolean creatorLoadingMore;
+    // 触摸版创作者侧栏：复用视频页的 CreatorPanel，左边页面和顶栏一起收缩
+    private CreatorPanel creatorPanel;
     private ValueAnimator layoutAnim;
 
     public FollowPage(Context c, ShellHost host) {
@@ -124,13 +113,13 @@ public class FollowPage extends ShellPage {
 
     @Override
     public void onHide() {
-        if (creatorOpen) closeCreatorPanelNow();
+        if (creatorPanel != null && creatorPanel.isOpen()) creatorPanel.closeNow();
     }
 
     @Override
     public boolean onBack() {
-        if (creatorOpen) {
-            closeCreatorPanel();
+        if (creatorPanel != null && creatorPanel.isOpen()) {
+            creatorPanel.close();
             return true;
         }
         return false;
@@ -404,13 +393,11 @@ public class FollowPage extends ShellPage {
             } catch (Throwable ignored) {}
             return;
         }
-        if (creatorOpen && f.secUid.equals(creatorSecUid)) {
-            closeCreatorPanel();
+        if (creatorPanel != null && creatorPanel.isOpen() && f.secUid.equals(creatorPanel.secUid())) {
+            creatorPanel.close();
             return;
         }
-        creatorName = f.name == null ? "" : f.name;
-        creatorAvatar = f.avatar == null ? "" : f.avatar;
-        openCreatorPanel(f.secUid);
+        openCreatorPanel(f);
     }
 
     private LinearLayout buildAuthorChip(Context c, Friend f, LiveRoom live) {
@@ -495,100 +482,35 @@ public class FollowPage extends ShellPage {
 
     // ------------------------------------------------------------ 创作者侧栏（触摸版）
 
-    private int creatorPanelWidth() {
-        Context c = getContext();
-        int sw = getResources().getDisplayMetrics().widthPixels;
-        return Math.min(Ui.dp(c, 380), Math.round(sw * VideoPage.COMMENT_PANEL_RATIO));
-    }
-
+    /** 直接复用视频页的创作者侧栏，点作品走主界面的页内播放层。 */
     private void ensureCreatorPanel() {
         if (creatorPanel != null) return;
         Context c = getContext();
-        creatorPanel = new FrameLayout(c);
-        creatorPanel.setBackgroundColor(0xFF161719);
-        creatorPanel.setVisibility(GONE);
-        FocusScrollView creatorScroll = new FocusScrollView(c);
-        creatorScroll.setFillViewport(true);
-        creatorScroll.setVerticalScrollBarEnabled(false);
-        creatorScroll.setClipToPadding(false);
-        creatorScroll.setOnNearBottom(this::loadMoreCreator);
-        creatorBody = Ui.column(c);
-        Ui.padding(creatorBody, 0, 0, 0, 24);
-        creatorScroll.addView(creatorBody, new FrameLayout.LayoutParams(-1, -2));
-        creatorPanel.addView(creatorScroll, new FrameLayout.LayoutParams(-1, -1));
-        TextView close = Ui.action(c, "收起", IconView.CLOSE, false);
-        close.setOnClickListener(v -> closeCreatorPanel());
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        clp.topMargin = Ui.dp(c, 8);
-        clp.rightMargin = Ui.dp(c, 8);
-        creatorPanel.addView(close, clp);
-        addView(creatorPanel, new FrameLayout.LayoutParams(creatorPanelWidth(), -1, Gravity.END));
-    }
+        creatorPanel = new CreatorPanel(c, new CreatorPanel.Listener() {
+            @Override public void onPick(List<Aweme> posts, int index, View src) {
+                if (!(getContext() instanceof MainActivity)) return;
+                ((MainActivity) getContext()).playInline(posts, index, null, src);
+            }
 
-    private void openCreatorPanel(String secUid) {
-        if (secUid == null || secUid.isEmpty()) return;
-        boolean wasOpen = creatorOpen;
-        ensureCreatorPanel();
-        FrameLayout.LayoutParams plp = (FrameLayout.LayoutParams) creatorPanel.getLayoutParams();
-        int pw = creatorPanelWidth();
-        if (plp.width != pw) {
-            plp.width = pw;
-            creatorPanel.setLayoutParams(plp);
-        }
-        creatorOpen = true;
-        creatorSecUid = secUid;
-        creatorPanel.animate().cancel();
-        creatorPanel.setVisibility(VISIBLE);
-        creatorPanel.bringToFront();
-        if (!wasOpen) {
-            creatorPanel.setTranslationX(pw);
-            creatorPanel.animate().translationX(0f).setDuration(150)
-                    .setInterpolator(new DecelerateInterpolator()).start();
-            animateLeftWidth(true);
-        }
-        renderCreatorLoading();
-        ProfileCache.fetch(secUid, (id, p, page) -> {
-            if (!creatorOpen || !id.equals(creatorSecUid)) return;
-            renderCreator(id, p, page);
+            @Override public void onOpenChanged(boolean open) {
+                animateLeftWidth(open);
+                host.onSidePanelChanged(open);
+            }
         });
+        addView(creatorPanel, new FrameLayout.LayoutParams(
+                CreatorPanel.panelWidth(c), -1, Gravity.END));
     }
 
-    private void closeCreatorPanel() {
-        if (!creatorOpen) return;
-        creatorOpen = false;
-        creatorSecUid = "";
-        if (creatorPanel != null) {
-            creatorPanel.animate().cancel();
-            creatorPanel.animate().translationX(creatorPanelWidth()).setDuration(150)
-                    .setInterpolator(new DecelerateInterpolator())
-                    .withEndAction(() -> {
-                        if (!creatorOpen && creatorPanel != null) creatorPanel.setVisibility(GONE);
-                    }).start();
-        }
-        animateLeftWidth(false);
-    }
-
-    /** 点了作品要立刻全屏：面板直接收起，不播滑出动画。 */
-    private void closeCreatorPanelNow() {
-        if (!creatorOpen) return;
-        creatorOpen = false;
-        creatorSecUid = "";
-        if (creatorPanel != null) {
-            creatorPanel.animate().cancel();
-            creatorPanel.setTranslationX(0f);
-            creatorPanel.setVisibility(GONE);
-        }
-        if (layoutAnim != null) {
-            layoutAnim.cancel();
-            layoutAnim = null;
-        }
-        setScrollWidth(ViewGroup.LayoutParams.MATCH_PARENT);
+    private void openCreatorPanel(Friend f) {
+        ensureCreatorPanel();
+        creatorPanel.open(f.secUid, f.name, f.avatar, -1);
     }
 
     private void animateLeftWidth(final boolean open) {
         Context c = getContext();
         final int sw = getResources().getDisplayMetrics().widthPixels;
-        final int to = open ? Math.max(Ui.dp(c, 160), sw - creatorPanelWidth()) : sw;
+        final int panelW = CreatorPanel.panelWidth(c);
+        final int to = open ? Math.max(Ui.dp(c, 160), sw - panelW) : sw;
         if (layoutAnim != null) {
             layoutAnim.cancel();
             layoutAnim = null;
@@ -620,97 +542,6 @@ public class FollowPage extends ShellPage {
             scroll.setLayoutParams(lp);
         }
     }
-
-    private void renderCreatorLoading() {
-        Context c = getContext();
-        creatorBody.removeAllViews();
-        ProfileHeader header = new ProfileHeader(c);
-        header.bind(creatorName, creatorAvatar, "", "", -1, -1, -1, "", "", "");
-        creatorBody.addView(header, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 14)));
-        DouyinLoader bar = new DouyinLoader(c);
-        LinearLayout.LayoutParams bp = Ui.lpm(Ui.dp(c, 30), Ui.dp(c, 30));
-        bp.gravity = Gravity.CENTER_HORIZONTAL;
-        bp.topMargin = Ui.dp(c, 10);
-        creatorBody.addView(bar, bp);
-    }
-
-    private void renderCreator(String secUid, UserProfile p, DouyinApi.AwemePage page) {
-        if (!creatorOpen || !secUid.equals(creatorSecUid) || creatorBody == null) return;
-        Context c = getContext();
-        List<Aweme> posts = new ArrayList<>();
-        if (page != null && page.items != null) posts.addAll(page.items);
-        creatorBody.removeAllViews();
-        String name = p != null && p.nickname != null && !p.nickname.isEmpty() ? p.nickname : creatorName;
-        String avatar = p != null && p.avatar != null && !p.avatar.isEmpty() ? p.avatar : creatorAvatar;
-        ProfileHeader header = new ProfileHeader(c);
-        header.bind(name, avatar, p == null ? "" : p.cover, p == null ? "" : p.uniqueId,
-                p == null ? -1 : p.likes, p == null ? -1 : p.following, p == null ? -1 : p.followers,
-                p == null ? "" : p.signature, p == null ? "" : p.ip, p == null ? "" : p.gender);
-        creatorBody.addView(header, Ui.lp(-1, -2));
-
-        creatorPosts.clear();
-        for (Aweme a : posts) {
-            if (a != null && a.id != null && !a.id.isEmpty()) creatorPosts.add(a);
-        }
-        creatorCursor = page == null ? 0L : page.nextCursor;
-        creatorHasMore = page != null && page.hasMore && page.nextCursor > 0;
-        creatorLoadingMore = false;
-        if (creatorPosts.isEmpty()) {
-            TextView empty = Ui.text(c, "这个作者暂时没有可播放的作品", 13, Ui.TEXT_3, false);
-            creatorBody.addView(empty, Ui.margin(-1, -2, Ui.dp(c, 22), Ui.dp(c, 10), Ui.dp(c, 22), 0));
-            creatorGrid = null;
-            return;
-        }
-        creatorGrid = new CardGrid(c);
-        creatorGrid.setOnPick(card -> {
-            if (!(card.payload instanceof Integer) || !(getContext() instanceof MainActivity)) return;
-            int idx = (Integer) card.payload;
-            if (idx < 0 || idx >= creatorPosts.size()) return;
-            MainActivity m = (MainActivity) getContext();
-            m.playInline(new ArrayList<>(creatorPosts), idx, null, card.view);
-            closeCreatorPanelNow();
-        });
-        creatorGrid.setOnNearEnd(this::loadMoreCreator);
-        creatorGrid.setData(creatorCards(0));
-        creatorBody.addView(creatorGrid, Ui.lp(-1, -2));
-    }
-
-    private List<CardGrid.Card> creatorCards(int from) {
-        List<CardGrid.Card> cards = new ArrayList<>();
-        for (int i = from; i < creatorPosts.size(); i++) {
-            Aweme a = creatorPosts.get(i);
-            String badge = a.diggCount > 0 ? Ui.count(a.diggCount) : "";
-            CardGrid.Card card = new CardGrid.Card(a.id, a.poster(), a.desc == null ? "" : a.desc, badge);
-            card.payload = i;
-            cards.add(card);
-        }
-        return cards;
-    }
-
-    private void loadMoreCreator() {
-        if (!creatorOpen || creatorLoadingMore || !creatorHasMore) return;
-        final String secUid = creatorSecUid;
-        final long cursor = creatorCursor;
-        creatorLoadingMore = true;
-        Async.run(() -> App.get().api().postPage(secUid, cursor), (page, error) -> {
-            creatorLoadingMore = false;
-            if (!creatorOpen || !secUid.equals(creatorSecUid) || creatorGrid == null) return;
-            if (page == null || page.items == null || page.items.isEmpty()) {
-                creatorHasMore = false;
-                return;
-            }
-            int before = creatorPosts.size();
-            Set<String> seen = new HashSet<>();
-            for (Aweme a : creatorPosts) if (a != null) seen.add(a.id);
-            for (Aweme a : page.items) {
-                if (a != null && a.id != null && seen.add(a.id)) creatorPosts.add(a);
-            }
-            creatorCursor = page.nextCursor;
-            creatorHasMore = page.hasMore && page.nextCursor > cursor;
-            if (creatorPosts.size() > before) creatorGrid.append(creatorCards(before));
-        });
-    }
-
     /** 关注视频翻页：接口没有游标，用已见 id 去重，一次拿不到新内容就停。 */
     private final class FollowPager implements InlinePlayer.Pager {
         private boolean more = true;
