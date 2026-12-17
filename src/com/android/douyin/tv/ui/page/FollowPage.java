@@ -228,7 +228,9 @@ public class FollowPage extends ShellPage {
                 m.playInline(new ArrayList<>(videos), idx, new FollowPager(), card.view);
             }
         });
-        col.addView(videoGrid, Ui.lp(-1, -2));
+        // 触摸版和「我的」页一样撑满左右屏幕；电视版保持卡片留白
+        int outGrid = Ui.hasTouch(c) ? -Ui.dp(c, 56) : 0;
+        col.addView(videoGrid, Ui.margin(-1, -2, outGrid, 0, outGrid, 0));
 
         pageLoader = new DouyinLoader(c);
         LinearLayout.LayoutParams llp = Ui.lpm(Ui.dp(c, 34), Ui.dp(c, 34));

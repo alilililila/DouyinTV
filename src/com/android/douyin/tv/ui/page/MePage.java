@@ -394,10 +394,18 @@ public class MePage extends ShellPage {
         if (index < 3 && failed[index]) failed[index] = false;
         ensureTabLoaded(index);
         renderContent();
-        if (contentHost != null) {
-            contentHost.animate().cancel();
-            contentHost.setAlpha(0f);
-            contentHost.animate().alpha(1f).setDuration(150).setInterpolator(Ui.ease()).start();
+        fadeInContent();
+    }
+
+    /** 只淡入内容子项，不对 contentHost 整体做 alpha：贴满屏的网格超出 contentHost 边界，整层透明会把左右边切黑。 */
+    private void fadeInContent() {
+        if (contentHost == null) return;
+        contentHost.setAlpha(1f);
+        for (int i = 0; i < contentHost.getChildCount(); i++) {
+            View child = contentHost.getChildAt(i);
+            child.animate().cancel();
+            child.setAlpha(0f);
+            child.animate().alpha(1f).setDuration(150).setInterpolator(Ui.ease()).start();
         }
     }
 

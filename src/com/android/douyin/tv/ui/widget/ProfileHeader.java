@@ -95,10 +95,10 @@ public class ProfileHeader extends LinearLayout {
         coverBox.addView(idRow, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         addView(coverBox, new LayoutParams(-1, -2));
 
-        RoundFrame sheet = new RoundFrame(c, 16f);
+        RoundFrame sheet = new RoundFrame(c, 12f);
         sheet.setBackgroundColor(SHEET_BG);
         LinearLayout body = Ui.column(c);
-        Ui.padding(body, 16, 14, 16, 14);
+        Ui.padding(body, 18, 18, 18, 14);
 
         // 统计行：数字大号粗体 + 灰色小标签，顺序和官方一致（获赞 / 关注 / 粉丝）
         LinearLayout statsRow = Ui.row(c);
