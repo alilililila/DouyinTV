@@ -1737,9 +1737,7 @@ public class VideoPage extends FrameLayout {
             if (hasFocus) resetChromeTimeout();
         });
         controlButtons.add(button);
-        // 电视端右栏按钮更紧凑，减少一屏高度占用
-        int gap = Ui.hasTouch(context) ? 10 : 5;
-        col.addView(button, Ui.margin(-2, -2, 0, Ui.dp(context, gap), 0, 0));
+        col.addView(button, Ui.margin(-2, -2, 0, Ui.dp(context, 5), 0, 0));
         return button;
     }
 
@@ -2280,6 +2278,13 @@ public class VideoPage extends FrameLayout {
 
     private void applyVideoSize(VideoSize size) {
         if (size == null || size.width <= 0 || size.height <= 0) return;
+        // 抖音服务端给的画面宽高比最准；部分电视硬解上报的宽高会被拉伸，优先用条目自带的尺寸
+        if (item != null && item.videoWidth > 0 && item.videoHeight > 0) {
+            videoW = item.videoWidth;
+            videoH = item.videoHeight;
+            post(() -> fitMedia(videoW, videoH));
+            return;
+        }
         int vw = size.pixelWidthHeightRatio != 1f
                 ? Math.max(1, Math.round(size.width * size.pixelWidthHeightRatio))
                 : size.width;
