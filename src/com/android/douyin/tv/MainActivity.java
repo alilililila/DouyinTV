@@ -22,6 +22,7 @@ import com.android.douyin.tv.net.DouyinApi;
 import com.android.douyin.tv.ui.FeedView;
 import com.android.douyin.tv.ui.IconView;
 import com.android.douyin.tv.ui.Ui;
+import com.android.douyin.tv.ui.VideoPage;
 import com.android.douyin.tv.ui.page.FollowPage;
 import com.android.douyin.tv.ui.page.LivePage;
 import com.android.douyin.tv.ui.page.MePage;
@@ -426,7 +427,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         dockPillGroup.setDescendantFocusability(dockOpen
                 ? ViewGroup.FOCUS_AFTER_DESCENDANTS : ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         FrameLayout.LayoutParams pp = (FrameLayout.LayoutParams) pageHost.getLayoutParams();
-        int wantTop = clearTop ? 0 : Ui.dp(this, TOP_BAR_H);
+        int wantTop = (clearTop || selected == TAB_FOLLOW) ? 0 : Ui.dp(this, TOP_BAR_H);
         if (pp.topMargin != wantTop) {
             pp.topMargin = wantTop;
             pageHost.setLayoutParams(pp);
@@ -1286,5 +1287,10 @@ public class MainActivity extends Activity implements FeedView.Host {
     private void toast(String msg) {
         if (root != null) Ui.notice(root, msg);
         else Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+
+    /** API23+ 动态权限回调（编译平台是 API19，不能加 @Override）。 */
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        VideoPage.onSaveImagePermissionResult(this, requestCode, grantResults);
     }
 }

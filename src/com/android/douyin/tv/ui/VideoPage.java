@@ -967,18 +967,12 @@ public class VideoPage extends FrameLayout {
             Ui.padding(row, 22, 8, 18, 8);
             row.setBackground(Ui.round(c, playing ? 0x1AFFFFFF : 0x00000000, 10));
 
-            // 第一行只放集数，标题从第二行开始整体最多三行；标题文字比集数稍灰一点
+            // 第一行只在集数，标题从第二行开始，整体最多三行
             String title = ep == null || ep.desc == null ? "" : ep.desc.trim();
-            LinearLayout texts = Ui.column(c);
-            TextView num = Ui.text(c, "第" + (i + 1) + "集", 13f, playing ? 0xFFFFFFFF : 0xD9FFFFFF, false);
-            num.setMaxLines(1);
-            texts.addView(num, Ui.lp(-1, -2));
-            if (!title.isEmpty()) {
-                TextView tv = Ui.text(c, title, 13f, 0xCCFFFFFF, false);
-                tv.setMaxLines(2);
-                tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                texts.addView(tv, Ui.lp(-1, -2));
-            }
+            String line = title.isEmpty() ? "第" + (i + 1) + "集" : "第" + (i + 1) + "集\n" + title;
+            TextView tv = Ui.text(c, line, 13f, playing ? 0xFFFFFFFF : 0xD9FFFFFF, false);
+            tv.setMaxLines(3);
+            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
 
             // 最左边是这一集的封面小图：比例直接由卡片常量 CARD_W:CARD_H 算出来，和视频卡片完全一致
             int coverW = Ui.dp(c, 56);
@@ -999,7 +993,7 @@ public class VideoPage extends FrameLayout {
             LinearLayout.LayoutParams clp = Ui.lp(coverW, coverH);
             clp.rightMargin = Ui.dp(c, 10);
             row.addView(thumb, clp);
-            row.addView(texts, Ui.lp(0, -2, 1f));
+            row.addView(tv, Ui.lp(0, -2, 1f));
             // 行的最小高度按封面算，避免封面比文字高时把行撑破
             row.setMinimumHeight(coverH + Ui.dp(c, 16));
 
@@ -1517,7 +1511,11 @@ public class VideoPage extends FrameLayout {
         return row;
     }
 
-    /** 点评论配图：全屏黑底看大图，点画面或按返回键关闭。 */
+    private static final int REQ_SAVE_IMAGE = 9013;
+    private static String pendingSaveImage;
+    private static boolean savingImage;
+
+    /** 点评论配图：全屏黑底看大图，点画面或按返回键关闭；长按保存到相册。 */
     private void showCommentImage(String url) {
         if (url == null || url.isEmpty()) return;
         Context ctx = getContext();
@@ -1532,6 +1530,11 @@ public class VideoPage extends FrameLayout {
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         android.util.DisplayMetrics dm = act.getResources().getDisplayMetrics();
         com.android.douyin.tv.util.Images.load(url, iv, Math.max(dm.widthPixels, dm.heightPixels), 0);
+        iv.setOnClickListener(v -> dialog.dismiss());
+        iv.setOnLongClickListener(v -> {
+            saveCommentImage(act, url);
+            return true;
+        });
         root.addView(iv, new FrameLayout.LayoutParams(-1, -1));
         root.setOnClickListener(v -> dialog.dismiss());
         dialog.setContentView(root);
@@ -1543,6 +1546,134 @@ public class VideoPage extends FrameLayout {
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT);
             win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF000000));
         }
+    }
+
+    private static void saveCommentImage(final android.app.Activity act, final String url) {
+        if (url == null || url.isEmpty()) return;
+        if (savingImage) {
+            toast(act, "正在保存…");
+            return;
+        }
+        // API 23~28 写公共相册需要动态申请存储权限；29+ 走 MediaStore 不需要。
+        if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28 && !hasStoragePermission(act)) {
+            pendingSaveImage = url;
+            try {
+                android.app.Activity.class.getMethod("requestPermissions", String[].class, int.class)
+                        .invoke(act, new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                                REQ_SAVE_IMAGE);
+            } catch (Throwable t) {
+                pendingSaveImage = null;
+                toast(act, "无法申请存储权限");
+            }
+            return;
+        }
+        saveCommentImageNow(act, url);
+    }
+
+    public static void onSaveImagePermissionResult(android.app.Activity act,
+                                                   int requestCode, int[] grantResults) {
+        if (requestCode != REQ_SAVE_IMAGE) return;
+        String url = pendingSaveImage;
+        pendingSaveImage = null;
+        if (url == null) return;
+        if (grantResults != null && grantResults.length > 0
+                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            saveCommentImageNow(act, url);
+        } else {
+            toast(act, "需要存储权限才能保存图片");
+        }
+    }
+
+    private static boolean hasStoragePermission(android.app.Activity act) {
+        try {
+            Object r = android.app.Activity.class.getMethod("checkSelfPermission", String.class)
+                    .invoke(act, android.Manifest.permission.WRITE_EXTERNAL_STORAGE);
+            return r instanceof Integer
+                    && (Integer) r == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** 下载原图后写入系统相册（API28- 直接写 Pictures/DouyinTV，29+ 走 MediaStore）。 */
+    private static void saveCommentImageNow(final Context context, final String url) {
+        if (savingImage) return;
+        final Context app = context.getApplicationContext();
+        final String lower = url.toLowerCase(Locale.US);
+        String path = lower;
+        int q = path.indexOf('?');
+        if (q >= 0) path = path.substring(0, q);
+        String ext = path.endsWith(".png") ? "png"
+                : path.endsWith(".webp") ? "webp"
+                : path.endsWith(".gif") ? "gif" : "jpg";
+        final String mime = ext.equals("png") ? "image/png"
+                : ext.equals("webp") ? "image/webp"
+                : ext.equals("gif") ? "image/gif" : "image/jpeg";
+        final String name = "douyin_" + new java.text.SimpleDateFormat(
+                "yyyyMMdd_HHmmss", Locale.US).format(new java.util.Date()) + "." + ext;
+        savingImage = true;
+        toast(app, "正在保存…");
+        Async.run(() -> {
+            com.android.douyin.tv.net.Http.Resp resp = com.android.douyin.tv.net.Http.request(
+                    "GET", url, com.android.douyin.tv.net.Http.map("Referer", "https://www.douyin.com/"),
+                    (byte[]) null, null, true, true);
+            if (resp == null || resp.status >= 400 || resp.bytes == null || resp.bytes.length == 0) {
+                throw new java.io.IOException("image download failed");
+            }
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentResolver cr = app.getContentResolver();
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put("_display_name", name);
+                cv.put("mime_type", mime);
+                cv.put("relative_path", android.os.Environment.DIRECTORY_PICTURES + "/DouyinTV");
+                cv.put("is_pending", 1);
+                android.net.Uri uri = cr.insert(
+                        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) throw new java.io.IOException("insert failed");
+                java.io.OutputStream os = cr.openOutputStream(uri);
+                if (os == null) {
+                    cr.delete(uri, null, null);
+                    throw new java.io.IOException("open output failed");
+                }
+                try {
+                    os.write(resp.bytes);
+                } finally {
+                    try { os.close(); } catch (Throwable ignored) { }
+                }
+                android.content.ContentValues done = new android.content.ContentValues();
+                done.put("is_pending", 0);
+                cr.update(uri, done, null, null);
+            } else {
+                java.io.File dir = new java.io.File(
+                        android.os.Environment.getExternalStoragePublicDirectory(
+                                android.os.Environment.DIRECTORY_PICTURES), "DouyinTV");
+                if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("mkdir failed");
+                java.io.File out = new java.io.File(dir, name);
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+                try {
+                    fos.write(resp.bytes);
+                } finally {
+                    try { fos.close(); } catch (Throwable ignored) { }
+                }
+                android.media.MediaScannerConnection.scanFile(app,
+                        new String[]{out.getAbsolutePath()}, new String[]{mime}, null);
+            }
+            return Boolean.TRUE;
+        }, (ok, err) -> {
+            savingImage = false;
+            if (err != null) {
+                Diag.i("comment", "save image failed: " + err);
+                toast(app, "保存失败");
+            } else {
+                toast(app, "已保存到相册");
+            }
+        });
+    }
+
+    private static void toast(Context c, String msg) {
+        try {
+            android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignored) { }
     }
 
     /** 评论时间：今年内只显示月-日，和抖音大屏一致；兼容服务端给毫秒的情况。 */

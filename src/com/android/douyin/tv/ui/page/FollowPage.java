@@ -75,7 +75,8 @@ public class FollowPage extends ShellPage {
         col = Ui.column(c);
         col.setClipChildren(false);
         col.setClipToPadding(false);
-        Ui.padding(col, 56, 26, 56, 48);
+        // 页面铺满全屏（关注页侧栏要顶到屏幕顶端），顶部内容自己让出顶栏高度
+        Ui.padding(col, 56, 26 + MainActivity.TOP_BAR_H, 56, 48);
         scroll.addView(col, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         addView(scroll, new LayoutParams(-1, -1));
@@ -498,8 +499,6 @@ public class FollowPage extends ShellPage {
         });
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
                 CreatorPanel.panelWidth(c), -1, Gravity.END);
-        // 页面在顶栏下面，侧栏往上顶进顶栏同样的高度，打开时和视频页侧栏一样贴到屏幕顶端
-        plp.topMargin = -Ui.dp(c, MainActivity.TOP_BAR_H);
         addView(creatorPanel, plp);
     }
 
