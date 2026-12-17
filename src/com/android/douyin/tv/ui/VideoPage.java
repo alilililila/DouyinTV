@@ -147,6 +147,7 @@ public class VideoPage extends FrameLayout {
     private FrameLayout mixPanel;
     private LinearLayout mixBody;
     private boolean mixOpen;
+    private boolean mixFocusPending;
     private String mixLoadedId = "";
     private String mixPlayingName = "";
     private final List<Aweme> mixItems = new ArrayList<>();
@@ -788,6 +789,8 @@ public class VideoPage extends FrameLayout {
         Context c = getContext();
         mixPanel = new FrameLayout(c);
         mixPanel.setVisibility(GONE);
+        mixPanel.setFocusable(true);
+        mixPanel.setFocusableInTouchMode(false);
         // 触屏版侧栏不透明
         mixPanel.setBackgroundColor(Ui.hasTouch(c) ? 0xFF161719 : 0xF2161719);
         FocusScrollView sv = new FocusScrollView(c);
@@ -819,10 +822,13 @@ public class VideoPage extends FrameLayout {
         if (isCreatorOpen()) closeCreatorPanel();
         ensureMixPanel();
         mixOpen = true;
+        mixFocusPending = !Ui.hasTouch(getContext());
         mixPlayingName = a.mixName == null ? "" : a.mixName.trim();
         applyCommentLayout(true);
         mixPanel.bringToFront();
         slidePanel(mixPanel, true);
+        // 电视端先把焦点收进合集面板，加载完成后再落到当前集
+        if (mixFocusPending) mixPanel.requestFocus();
         if (actions != null) actions.onSidePanelChanged(true);
         if (!a.mixId.equals(mixLoadedId) || mixItems.isEmpty()) {
             mixLoadedId = a.mixId;
@@ -836,6 +842,7 @@ public class VideoPage extends FrameLayout {
     public void closeMixPanel() {
         if (!mixOpen) return;
         mixOpen = false;
+        mixFocusPending = false;
         if (mixFoot != null) mixFoot.hide();
         slidePanel(mixPanel, false);
         applyCommentLayout(commentsOpen);
@@ -850,6 +857,7 @@ public class VideoPage extends FrameLayout {
     private void closeMixPanelNow() {
         if (!mixOpen) return;
         mixOpen = false;
+        mixFocusPending = false;
         if (mixFoot != null) mixFoot.hide();
         hidePanelNow(mixPanel);
         resetMediaLayout();
@@ -952,9 +960,11 @@ public class VideoPage extends FrameLayout {
             TextView empty = Ui.text(c, "这个合集暂时没有可播放的视频", 13, Ui.TEXT_3, false);
             empty.setPadding(0, Ui.dp(c, 16), 0, 0);
             mixBody.addView(empty, Ui.margin(-1, -2, Ui.dp(c, 22), 0, Ui.dp(c, 22), 0));
+            mixFocusPending = false;
             return;
         }
         final List<Aweme> list = mixItems;
+        View firstRow = null, currentRow = null;
         for (int i = 0; i < list.size(); i++) {
             Aweme ep = list.get(i);
             final int idx = i;
@@ -1004,6 +1014,17 @@ public class VideoPage extends FrameLayout {
                 closeMixPanelNow();
             });
             mixBody.addView(row, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 2)));
+            if (firstRow == null) firstRow = row;
+            if (playing) currentRow = row;
+        }
+        if (mixFocusPending) {
+            mixFocusPending = false;
+            final View target = currentRow != null ? currentRow : firstRow;
+            if (target != null) {
+                target.post(() -> {
+                    if (mixOpen && !target.hasFocus()) target.requestFocus();
+                });
+            }
         }
     }
 
@@ -1716,7 +1737,9 @@ public class VideoPage extends FrameLayout {
             if (hasFocus) resetChromeTimeout();
         });
         controlButtons.add(button);
-        col.addView(button, Ui.margin(-2, -2, 0, Ui.dp(context, 10), 0, 0));
+        // 电视端右栏按钮更紧凑，减少一屏高度占用
+        int gap = Ui.hasTouch(context) ? 10 : 5;
+        col.addView(button, Ui.margin(-2, -2, 0, Ui.dp(context, gap), 0, 0));
         return button;
     }
 
