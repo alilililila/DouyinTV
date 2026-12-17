@@ -27,10 +27,6 @@
         android:theme="@style/AppTheme"
         android:allowBackup="false">
 
-        <meta-data
-            android:name="douyin.update.channel"
-            android:value="stable" />
-
         <activity
             android:name=".MainActivity"
             android:icon="@mipmap/ic_launcher"
@@ -66,20 +62,6 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
 
-        <provider
-            android:name=".update.UpdateFileProvider"
-            android:authorities="com.android.douyin.tv.updates"
-            android:exported="false"
-            android:grantUriPermissions="true" />
-
-
-        <receiver
-            android:name=".update.UpdateRelaunchReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
     </application>
 </manifest>
 

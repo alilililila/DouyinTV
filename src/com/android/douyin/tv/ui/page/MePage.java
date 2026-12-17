@@ -28,7 +28,6 @@ import com.android.douyin.tv.ui.widget.CardGrid;
 import com.android.douyin.tv.ui.widget.FocusScrollView;
 import com.android.douyin.tv.ui.widget.ProfileHeader;
 import com.android.douyin.tv.ui.widget.TvDialog;
-import com.android.douyin.tv.update.UpdateManager;
 import com.android.douyin.tv.util.Async;
 
 import java.util.ArrayList;
@@ -64,7 +63,6 @@ public class MePage extends ShellPage {
     private FrameLayout contentHost;
     private CardGrid activeGrid;
     private Ui.IconButton sessionButton;
-    private TextView updateValueView;
     private final java.util.Map<String, View> settingRowMap = new java.util.HashMap<>();
     private UserProfile profile;
     private boolean profileLoading;
@@ -107,7 +105,6 @@ public class MePage extends ShellPage {
         pruneUnlikedLikes();
         refreshLikesIfChanged();
         ensureTabLoaded(activeTab);
-        syncUpdateState();
     }
 
     @Override
@@ -185,7 +182,6 @@ public class MePage extends ShellPage {
     private void buildPage() {
         col.removeAllViews();
         settingRowMap.clear();
-        updateValueView = null;
         signature = signature();
         Context c = getContext();
         final boolean logged = logged();
@@ -248,8 +244,6 @@ public class MePage extends ShellPage {
         contentHost.setClipToPadding(false);
         col.addView(contentHost, Ui.lp(-1, -2));
 
-        UpdateManager.setListener(this::syncUpdateState);
-        syncUpdateState();
         refreshRecents();
         renderContent();
     }
@@ -508,17 +502,11 @@ public class MePage extends ShellPage {
         tabSummary.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
-    private void syncUpdateState() {
-        if (updateValueView != null) {
-            updateValueView.setText(UpdateManager.statusLabel());
-        }
-    }
 
     private void renderContent() {
         if (contentHost == null) return;
         contentHost.removeAllViews();
         settingRowMap.clear();
-        updateValueView = null;
         activeGrid = null;
         paintTabs();
 
@@ -678,7 +666,7 @@ public class MePage extends ShellPage {
 
     private void renderSettingsAndAbout() {
         LinearLayout list = Ui.column(getContext());
-        updateValueView = com.android.douyin.tv.ui.widget.SettingsCard.buildRows(
+        com.android.douyin.tv.ui.widget.SettingsCard.buildRows(
                 (Activity) getContext(), list, settingsHost(), settingRowMap);
         contentHost.addView(list, Ui.lp(-1, -2));
         Ui.enter(list, 0, 10, 180);

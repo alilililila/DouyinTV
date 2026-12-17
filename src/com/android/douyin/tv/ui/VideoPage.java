@@ -1649,10 +1649,14 @@ public class VideoPage extends FrameLayout {
             text.addView(body);
         }
         if (hasImages) {
-            // 评论配图：90dp 方图、每行最多 3 张，最多 9 张（恰好塞进 380dp 侧栏正文宽度）
+            // 评论配图：方图、每行最多 3 张，最多 9 张；按侧栏正文实际宽度收，窄屏不会溢出
             LinearLayout imgWrap = Ui.column(c);
             imgWrap.setPadding(0, Ui.dp(c, 6), 0, 0);
-            int sz = Ui.dp(c, 90), gap = Ui.dp(c, 5);
+            int gap = Ui.dp(c, 5);
+            int boxPad = Ui.dp(c, Ui.hasTouch(c) ? 16 : 26);
+            int avail = sidePanelWidth() - boxPad * 2 - Ui.dp(c, 20) - avatarPx - Ui.dp(c, 10);
+            int sz = Math.min(Ui.dp(c, 90), (avail - gap * 2) / 3);
+            if (sz < Ui.dp(c, 48)) sz = Ui.dp(c, 48);
             LinearLayout imgRow = null;
             for (int i = 0; i < ci.images.size(); i++) {
                 if (i % 3 == 0) {

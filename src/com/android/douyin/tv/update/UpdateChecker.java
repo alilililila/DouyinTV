@@ -2,7 +2,6 @@ package com.android.douyin.tv.update;
 
 import android.content.Context;
 import android.content.pm.PackageInfo;
-import android.os.Build;
 
 import org.json.JSONObject;
 
@@ -10,106 +9,91 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URLEncoder;
 
-/** 向更新服务查询最新版本。任何异常都吞掉并返回「查不到」，绝不向外抛。 */
+/** 查 GitHub 仓库最新 Release 的 tag。所有异常都吞掉，失败返回 null，绝不向外抛。 */
 final class UpdateChecker {
     private UpdateChecker() {}
 
-    static int versionCode(Context c) {
-        try {
-            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-            return pi.versionCode;
-        } catch (Throwable e) {
-            return 0;
+    static final String REPO = "https://github.com/alilililila/DouyinTV";
+    private static final String LATEST_API =
+            "https://api.github.com/repos/alilililila/DouyinTV/releases/latest";
+    private static final int CONNECT_TIMEOUT_MS = 4000, READ_TIMEOUT_MS = 6000;
+
+    static final class Result {
+        final String tag, url;
+
+        Result(String tag, String url) {
+            this.tag = tag;
+            this.url = url;
         }
     }
 
     static String versionName(Context c) {
         try {
-            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return pi.versionName == null ? "" : pi.versionName;
         } catch (Throwable e) {
             return "";
         }
     }
 
-    private static volatile String ua = "DouyinTV";
-
-    static String userAgent() {
-        return ua;
-    }
-
-    /** 结果：info 为 null 表示没有新版本或查询失败；ok 区分「已是最新」与「没查成」。 */
-    static final class Result {
-        final boolean ok;
-        final UpdateInfo info;
-
-        Result(boolean ok, UpdateInfo info) {
-            this.ok = ok;
-            this.info = info;
-        }
-    }
-
-    static Result check(Context c) {
-        int cur = versionCode(c);
-        return checkPackage(c, c.getPackageName(), cur, versionName(c));
-    }
-
-    private static Result checkPackage(Context c, String packageName, int cur, String version) {
+    /** 手动检查才调用；失败返回 null。 */
+    static Result check() {
+        HttpURLConnection h = null;
         try {
-            if (cur < 0) return new Result(false, null);
-            // 更新服务已停用（BASE 为空）时不发起任何网络请求
-            if (!UpdateConfig.enabled()) return new Result(false, null);
-            ua = packageName + "/" + version + " (" + cur + ")";
-            String url = UpdateConfig.BASE + "/api/v1/check?app=" + URLEncoder.encode(packageName, "UTF-8")
-                    + "&versionCode=" + cur
-                    + "&channel=" + UpdateConfig.channel(c);
-            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-            try {
-                h.setConnectTimeout(UpdateConfig.CONNECT_TIMEOUT_MS);
-                h.setReadTimeout(UpdateConfig.READ_TIMEOUT_MS);
-                h.setRequestProperty("User-Agent", ua);
-                h.setRequestProperty("Accept", "application/json");
-                if (h.getResponseCode() != 200) return new Result(false, null);
-                try (InputStream in = h.getInputStream()) {
-                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                    byte[] buf = new byte[4096];
-                    int n, total = 0;
-                    while ((n = in.read(buf)) > 0 && (total += n) < 65536) bo.write(buf, 0, n);
-                    JSONObject j = new JSONObject(bo.toString("UTF-8"));
-                    if (!j.optBoolean("update")) return new Result(true, null);
-                    UpdateInfo info = new UpdateInfo(j, cur);
-                    if (info.valid() && info.versionCode > cur && olderNumericVersion(info.versionName, version)) {
-                        return new Result(true, null);
-                    }
-                    return info.valid() && info.versionCode > cur
-                            ? new Result(true, info)
-                            : new Result(false, null);
-                }
-            } finally {
-                h.disconnect();
+            h = (HttpURLConnection) new URL(LATEST_API).openConnection();
+            h.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            h.setReadTimeout(READ_TIMEOUT_MS);
+            h.setRequestProperty("User-Agent", "DouyinTV");
+            h.setRequestProperty("Accept", "application/vnd.github+json");
+            if (h.getResponseCode() != 200) return null;
+            String body;
+            try (InputStream in = h.getInputStream()) {
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n, total = 0;
+                while ((n = in.read(buf)) > 0 && (total += n) < 65536) bo.write(buf, 0, n);
+                body = bo.toString("UTF-8");
             }
+            JSONObject j = new JSONObject(body);
+            String tag = j.optString("tag_name", "").trim();
+            if (tag.isEmpty()) return null;
+            String url = j.optString("html_url", "").trim();
+            if (!url.startsWith(REPO + "/releases/")) url = REPO + "/releases/latest";
+            return new Result(tag, url);
         } catch (Throwable e) {
-            return new Result(false, null);
+            return null;
+        } finally {
+            if (h != null) h.disconnect();
         }
     }
 
-    private static boolean olderNumericVersion(String candidate, String current) {
-        if (candidate == null || current == null
-                || !candidate.matches("\\d+(?:\\.\\d+)*")
-                || !current.matches("\\d+(?:\\.\\d+)*")) return false;
-        String[] next = candidate.split("\\."), installed = current.split("\\.");
-        int count = Math.max(next.length, installed.length);
-        for (int i = 0; i < count; i++) {
-            long n, c;
-            try {
-                n = i < next.length ? Long.parseLong(next[i]) : 0;
-                c = i < installed.length ? Long.parseLong(installed[i]) : 0;
-            } catch (NumberFormatException ignored) {
-                return false;
+    /** 最新 tag 是否比当前版本新：都按数字段比较（忽略开头的 v），非纯数字 tag 只要不同就算新。 */
+    static boolean isNewer(String tag, String current) {
+        String next = stripV(tag), cur = stripV(current);
+        if (next.isEmpty() || next.equalsIgnoreCase(cur)) return false;
+        if (next.matches("\\d+(?:\\.\\d+)*") && cur.matches("\\d+(?:\\.\\d+)*")) {
+            String[] a = next.split("\\."), b = cur.split("\\.");
+            int count = Math.max(a.length, b.length);
+            for (int i = 0; i < count; i++) {
+                long x = 0, y = 0;
+                try {
+                    x = i < a.length ? Long.parseLong(a[i]) : 0;
+                    y = i < b.length ? Long.parseLong(b[i]) : 0;
+                } catch (NumberFormatException ignored) {
+                    return false;
+                }
+                if (x != y) return x > y;
             }
-            if (n != c) return n < c;
+            return false;
         }
-        return false;
+        return true;
+    }
+
+    private static String stripV(String s) {
+        if (s == null) return "";
+        String v = s.trim();
+        if (v.startsWith("v") || v.startsWith("V")) v = v.substring(1);
+        return v.trim();
     }
 }

@@ -61,14 +61,6 @@ public class App extends Application {
             } catch (Throwable ignored) {
             }
         }, "cache-trim").start();
-        try {
-            android.content.SharedPreferences up = getSharedPreferences("update_prefs", MODE_PRIVATE);
-            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            int ver = pi.versionCode;
-            if (up.getInt("last_seen_app_version", 0) != ver) {
-                up.edit().putInt("last_seen_app_version", ver).remove("update_last_check").commit();
-            }
-        } catch (Throwable ignored) {}
         ShareHub.start(store);
         new Thread(new Runnable() {
             @Override public void run() {

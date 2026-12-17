@@ -169,23 +169,7 @@ public class LoginActivity extends Activity {
         }
         Theme.applyWindow(this);
         setContentView(build());
-        com.android.douyin.tv.update.UpdateManager.cleanup(this);
         loadQr();
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (isFinishing()) return;
-        try {
-            getWindow().getDecorView().post(() -> {
-                try {
-                    if (!isFinishing() && !isDestroyed()) {
-                        com.android.douyin.tv.update.UpdateManager.onHomeResume(this);
-                    }
-                } catch (Throwable ignored) {}
-            });
-        } catch (Throwable ignored) {}
     }
 
     private void setScanned(boolean on) {

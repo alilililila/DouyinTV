@@ -135,7 +135,6 @@ public class MainActivity extends Activity implements FeedView.Host {
             updateDockAppearance(false);
             focusNavTab(TAB_FEED, false);
         }
-        com.android.douyin.tv.update.UpdateManager.cleanup(this);
         // 手机扫码打开的中转页每 2 秒问一次：账号 + 电视上正在播什么；也能反向遥控
         ShareHub hub = ShareHub.get();
         if (hub != null) {
@@ -1249,15 +1248,6 @@ public class MainActivity extends Activity implements FeedView.Host {
         super.onResume();
         backDown = false;
         if (isFinishing()) return;
-        try {
-            getWindow().getDecorView().post(() -> {
-                try {
-                    if (!isFinishing() && !isDestroyed()) {
-                        com.android.douyin.tv.update.UpdateManager.onHomeResume(this);
-                    }
-                } catch (Throwable ignored) {}
-            });
-        } catch (Throwable ignored) {}
         refreshFeedAccount();
         if (isInlinePlaying()) {
             // 页内播放层还在：只把那一路播放恢复起来，别再去刷新底下的页面

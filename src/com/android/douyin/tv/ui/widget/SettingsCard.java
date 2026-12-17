@@ -82,21 +82,13 @@ public final class SettingsCard {
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setClipToPadding(false);
         LinearLayout list = Ui.column(act);
-        final TextView updateValue = buildRows(act, list, host, null);
+        buildRows(act, list, host, null);
         scroll.addView(list, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         panel.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, bodyH));
 
-        // 关掉弹窗后把更新状态的监听还给「我的」页，再把焦点还给播放页
-        final Runnable prevListener = UpdateManager.listener();
         final Dialog dialog = CardDialog.create(act, panel, width, LinearLayout.LayoutParams.WRAP_CONTENT,
-                () -> {
-                    UpdateManager.setListener(prevListener);
-                    if (onDismiss != null) onDismiss.run();
-                });
-        UpdateManager.setListener(() -> {
-            if (updateValue != null) updateValue.setText(UpdateManager.statusLabel());
-        });
+                onDismiss);
         close.setOnClickListener(v -> dialog.dismiss());
         dialog.show();
         // 默认把焦点放在第一行设置上，遥控器可以直接上下选
@@ -106,29 +98,28 @@ public final class SettingsCard {
         }
     }
 
-    /** 把全部设置项填进 parent；rows 不为空时记下 key→行。返回「检查更新」那行的值文字。 */
-    public static TextView buildRows(final Activity act, final LinearLayout parent, final Host host,
+    /** 把全部设置项填进 parent；rows 不为空时记下 key→行。 */
+    public static void buildRows(final Activity act, final LinearLayout parent, final Host host,
                                      final Map<String, View> rows) {
         final Context c = act;
-        final TextView[] updateValue = new TextView[1];
 
         addSectionTitle(parent, "播放");
-        addSettingRow(parent, rows, updateValue, "quality", "默认清晰度", SettingsCard::qualityLabel, false, row ->
+        addSettingRow(parent, rows, "quality", "默认清晰度", SettingsCard::qualityLabel, row ->
                 TvDialog.choose(act, "默认清晰度", "视频源支持的清晰度会自动回退，改完当前这条立刻切",
                         QUALITY_LABELS, qualityIndex(), row, idx -> {
                             App.get().store().setQuality(QUALITY_VALUES[idx]);
                             host.applyQualitySetting();
                             refreshSettingsValue(row, SettingsCard::qualityLabel);
                         }));
-        addSettingRow(parent, rows, updateValue, "speed", "播放倍速", VideoPage::speedLabel, false, row ->
+        addSettingRow(parent, rows, "speed", "播放倍速", VideoPage::speedLabel, row ->
                 TvDialog.choose(act, "播放倍速", "立即作用于正在播放的视频",
                         VideoPage.SPEED_LABELS, VideoPage.speedIndex(), row, idx -> {
                             App.get().store().setSpeedIndex(idx);
                             host.refreshPlaybackSettings();
                             refreshSettingsValue(row, VideoPage::speedLabel);
                         }));
-        addSettingRow(parent, rows, updateValue, "autonext", "自动连播",
-                () -> App.get().store().autoNext() ? "开启" : "关闭", false, row -> {
+        addSettingRow(parent, rows, "autonext", "自动连播",
+                () -> App.get().store().autoNext() ? "开启" : "关闭", row -> {
                     boolean on = App.get().store().autoNext();
                     TvDialog.choose(act, "自动连播", "开启后视频播完自动切到下一个",
                             new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
@@ -137,8 +128,8 @@ public final class SettingsCard {
                                 refreshSettingsValue(row, () -> App.get().store().autoNext() ? "开启" : "关闭");
                             });
                 });
-        addSettingRow(parent, rows, updateValue, "seek_persist", "播放条",
-                () -> VideoPage.seekModeLabel(App.get().store().seekMode()), false, row ->
+        addSettingRow(parent, rows, "seek_persist", "播放条",
+                () -> VideoPage.seekModeLabel(App.get().store().seekMode()), row ->
                 TvDialog.choose(act, "播放条", "不显示时进度条只在快进快退时闪一下",
                         new String[]{"跟随菜单", "常驻", "不显示"}, App.get().store().seekMode(), row, idx -> {
                             App.get().store().setSeekMode(idx);
@@ -146,20 +137,20 @@ public final class SettingsCard {
                             refreshSettingsValue(row,
                                     () -> VideoPage.seekModeLabel(App.get().store().seekMode()));
                         }));
-        addSettingRow(parent, rows, updateValue, "live_q", "直播清晰度",
-                () -> LIVE_Q_LABELS[liveQualityIndex()], false, row ->
+        addSettingRow(parent, rows, "live_q", "直播清晰度",
+                () -> LIVE_Q_LABELS[liveQualityIndex()], row ->
                 TvDialog.choose(act, "直播清晰度", null, LIVE_Q_LABELS, liveQualityIndex(), row, idx -> {
                     App.get().store().setLiveQuality(LIVE_Q_KEYS[idx]);
                     refreshSettingsValue(row, () -> LIVE_Q_LABELS[liveQualityIndex()]);
                 }));
-        addSettingRow(parent, rows, updateValue, "live_proto", "拉流协议",
-                () -> LIVE_PROTOS[liveProtoIndex()], false, row ->
+        addSettingRow(parent, rows, "live_proto", "拉流协议",
+                () -> LIVE_PROTOS[liveProtoIndex()], row ->
                 TvDialog.choose(act, "拉流协议", null, LIVE_PROTOS, liveProtoIndex(), row, idx -> {
                     App.get().store().setLiveProtocol(idx);
                     refreshSettingsValue(row, () -> LIVE_PROTOS[liveProtoIndex()]);
                 }));
-        addSettingRow(parent, rows, updateValue, "sync_history", "上报已看记录给抖音",
-                () -> App.get().store().syncWatchHistory() ? "开启" : "关闭", false, row -> {
+        addSettingRow(parent, rows, "sync_history", "上报已看记录给抖音",
+                () -> App.get().store().syncWatchHistory() ? "开启" : "关闭", row -> {
                     boolean on = App.get().store().syncWatchHistory();
                     TvDialog.choose(act, "上报已看记录给抖音",
                             "把电视端看过的视频反馈给抖音推荐，同题材重复推送会明显变少；关闭后本机不再上报",
@@ -169,8 +160,8 @@ public final class SettingsCard {
                                         () -> App.get().store().syncWatchHistory() ? "开启" : "关闭");
                             });
                 });
-        addSettingRow(parent, rows, updateValue, "img_feed", "播放流显示图文",
-                () -> App.get().store().imagesInFeed() ? "开启" : "关闭", false, row -> {
+        addSettingRow(parent, rows, "img_feed", "播放流显示图文",
+                () -> App.get().store().imagesInFeed() ? "开启" : "关闭", row -> {
                     boolean on = App.get().store().imagesInFeed();
                     TvDialog.choose(act, "播放流显示图文",
                             "打开后推荐与关注流里会夹着图文作品，左右可切图",
@@ -183,8 +174,8 @@ public final class SettingsCard {
                 });
 
         addSectionTitle(parent, "弹幕");
-        addSettingRow(parent, rows, updateValue, "dm_on", "弹幕显示",
-                () -> App.get().store().danmakuOn() ? "开启" : "关闭", false, row -> {
+        addSettingRow(parent, rows, "dm_on", "弹幕显示",
+                () -> App.get().store().danmakuOn() ? "开启" : "关闭", row -> {
                     boolean on = App.get().store().danmakuOn();
                     TvDialog.choose(act, "弹幕显示", null, new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
                         App.get().store().setDanmakuOn(idx == 0);
@@ -192,24 +183,24 @@ public final class SettingsCard {
                         refreshSettingsValue(row, () -> App.get().store().danmakuOn() ? "开启" : "关闭");
                     });
                 });
-        addSettingRow(parent, rows, updateValue, "dm_speed", "弹幕速度",
-                () -> DanmakuView.SPEED_LABELS[DanmakuView.speedIndex()], false, row ->
+        addSettingRow(parent, rows, "dm_speed", "弹幕速度",
+                () -> DanmakuView.SPEED_LABELS[DanmakuView.speedIndex()], row ->
                 TvDialog.choose(act, "弹幕速度", null, DanmakuView.SPEED_LABELS,
                         DanmakuView.speedIndex(), row, idx -> {
                             App.get().store().setDanmakuSpeed(idx);
                             host.refreshDanmakuSettings();
                             refreshSettingsValue(row, () -> DanmakuView.SPEED_LABELS[DanmakuView.speedIndex()]);
                         }));
-        addSettingRow(parent, rows, updateValue, "dm_size", "弹幕字号",
-                () -> DanmakuView.SIZE_LABELS[DanmakuView.sizeIndex()], false, row ->
+        addSettingRow(parent, rows, "dm_size", "弹幕字号",
+                () -> DanmakuView.SIZE_LABELS[DanmakuView.sizeIndex()], row ->
                 TvDialog.choose(act, "弹幕字号", null, DanmakuView.SIZE_LABELS,
                         DanmakuView.sizeIndex(), row, idx -> {
                             App.get().store().setDanmakuSize(idx);
                             host.refreshDanmakuSettings();
                             refreshSettingsValue(row, () -> DanmakuView.SIZE_LABELS[DanmakuView.sizeIndex()]);
                         }));
-        addSettingRow(parent, rows, updateValue, "dm_alpha", "弹幕不透明度",
-                () -> DanmakuView.ALPHAS[DanmakuView.alphaIndex()] + "%", false, row ->
+        addSettingRow(parent, rows, "dm_alpha", "弹幕不透明度",
+                () -> DanmakuView.ALPHAS[DanmakuView.alphaIndex()] + "%", row ->
                 TvDialog.choose(act, "弹幕不透明度", null, DM_ALPHA_LABELS,
                         DanmakuView.alphaIndex(), row, idx -> {
                             App.get().store().setDanmakuAlpha(idx);
@@ -218,8 +209,8 @@ public final class SettingsCard {
                         }));
 
         addSectionTitle(parent, "外观与缓存");
-        addSettingRow(parent, rows, updateValue, "text_scale", "字号大小",
-                () -> Ui.TEXT_SCALE_LABELS[Ui.textScaleIndex()], false, row ->
+        addSettingRow(parent, rows, "text_scale", "字号大小",
+                () -> Ui.TEXT_SCALE_LABELS[Ui.textScaleIndex()], row ->
                 TvDialog.choose(act, "字号大小", "整体放大界面文字，卡片与画面尺寸不变",
                         Ui.TEXT_SCALE_LABELS, Ui.textScaleIndex(), row, idx -> {
                             if (idx == Ui.textScaleIndex()) return;
@@ -231,8 +222,8 @@ public final class SettingsCard {
                                 act.recreate();
                             }
                         }));
-        addSettingRow(parent, rows, updateValue, "card_size", "视频卡片大小",
-                () -> Ui.CARD_SIZE_LABELS[Ui.cardSizeIndex()], false, row ->
+        addSettingRow(parent, rows, "card_size", "视频卡片大小",
+                () -> Ui.CARD_SIZE_LABELS[Ui.cardSizeIndex()], row ->
                 TvDialog.choose(act, "视频卡片大小", "影响作品、喜欢、收藏与搜索结果的卡片尺寸",
                         Ui.CARD_SIZE_LABELS, Ui.cardSizeIndex(), row, idx -> {
                             if (idx == Ui.cardSizeIndex()) return;
@@ -240,8 +231,8 @@ public final class SettingsCard {
                             host.rebuildPage();
                             refreshSettingsValue(row, () -> Ui.CARD_SIZE_LABELS[Ui.cardSizeIndex()]);
                         }));
-        addSettingRow(parent, rows, updateValue, "theme", "界面主题",
-                () -> Ui.THEME_LABELS[Ui.themeMode(c)], false, row ->
+        addSettingRow(parent, rows, "theme", "界面主题",
+                () -> Ui.THEME_LABELS[Ui.themeMode(c)], row ->
                 TvDialog.choose(act, "界面主题", null, Ui.THEME_LABELS, Ui.themeMode(c), row, mode -> {
                     if (mode == Ui.themeMode(c)) return;
                     Ui.saveTheme(c, mode);
@@ -251,17 +242,17 @@ public final class SettingsCard {
                         act.recreate();
                     }
                 }));
-        addSettingRow(parent, rows, updateValue, "cache", "图片与视频缓存",
+        addSettingRow(parent, rows, "cache", "图片与视频缓存",
                 () -> formatMb(Images.usedBytes() + VideoCache.diskUsage(c))
-                        + "（图片 " + Images.cacheCount() + " 张）", false,
+                        + "（图片 " + Images.cacheCount() + " 张）",
                 row -> TvDialog.confirm(act, "清理缓存？", "将释放已缓存的封面图片与预加载视频片段。", "清理", () -> {
                     Images.clear();
                     VideoCache.clear(c);
                     host.toast("缓存已清理");
                     refreshSettingsValue(row, () -> formatMb(Images.usedBytes() + VideoCache.diskUsage(c)));
                 }));
-        addSettingRow(parent, rows, updateValue, "history", "历史记录",
-                () -> App.get().store().recent().size() + " 条", false,
+        addSettingRow(parent, rows, "history", "历史记录",
+                () -> App.get().store().recent().size() + " 条",
                 row -> TvDialog.confirm(act, "清空历史？", "将清空本机保存的历史视频记录。", "清空", () -> {
                     App.get().store().clearRecent();
                     host.historyCleared();
@@ -271,13 +262,10 @@ public final class SettingsCard {
 
         // 关于与更新放在最后：设置里最不常用的部分，不占前排
         addSectionTitle(parent, "关于与更新");
-        addSettingRow(parent, rows, updateValue, "update", "检查更新", UpdateManager::statusLabel, true, row -> {
-            UpdateManager.onItemClick(act);
-            if (updateValue[0] != null) updateValue[0].setText(UpdateManager.statusLabel());
-        });
-        addSettingRow(parent, rows, updateValue, "version", "应用版本",
-                () -> UpdateManager.versionLabel(c), false, null);
-        return updateValue[0];
+        addSettingRow(parent, rows, "update", "检查更新", UpdateManager::statusLabel, row ->
+                UpdateManager.check(act, () -> refreshSettingsValue(row, UpdateManager::statusLabel)));
+        addSettingRow(parent, rows, "version", "应用版本",
+                () -> UpdateManager.versionLabel(c), row -> UpdateManager.openGithub(act));
     }
 
     private static void addSectionTitle(LinearLayout parent, String title) {
@@ -286,9 +274,8 @@ public final class SettingsCard {
         parent.addView(t, Ui.margin(-1, -2, 0, Ui.dp(c, 14), 0, Ui.dp(c, 8)));
     }
 
-    private static void addSettingRow(LinearLayout parent, Map<String, View> rows, TextView[] updateValue,
-                                      String key, String title, SettingVal valFn, boolean isUpdateRow,
-                                      SettingClick click) {
+    private static void addSettingRow(LinearLayout parent, Map<String, View> rows,
+                                      String key, String title, SettingVal valFn, SettingClick click) {
         Context c = parent.getContext();
         LinearLayout row = Ui.row(c);
         row.setId(View.generateViewId());
@@ -298,7 +285,6 @@ public final class SettingsCard {
         row.addView(name, Ui.lp(0, -2, 1f));
         TextView val = Ui.text(c, valFn.get(), 14, Ui.TEXT_2, false);
         row.addView(val, Ui.lp(-2, -2));
-        if (isUpdateRow) updateValue[0] = val;
         row.setTag(val);
         if (rows != null) rows.put(key, row);
 
