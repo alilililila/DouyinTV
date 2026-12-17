@@ -526,12 +526,10 @@ public class VideoPage extends FrameLayout {
         mixButton.setVisibility(GONE);
         Ui.IconButton rotateBtn = actionButton(rightRail, "旋转", "画面旋转", IconView.REFRESH, false, () -> actions.onRotate());
         Ui.IconButton settingBtn = actionButton(rightRail, "设置", "播放与弹幕设置", IconView.SETTING, false, () -> actions.onPlaybackSettings());
-        // 触摸版这三个只留图标：带一行文字会把按钮顶得太高（电视版保持原样）
-        if (Ui.hasTouch(c)) {
-            mixButton.hideLabel();
-            rotateBtn.hideLabel();
-            settingBtn.hideLabel();
-        }
+        // 这三个只留图标：带一行文字会把按钮顶得太高
+        mixButton.hideLabel();
+        rotateBtn.hideLabel();
+        settingBtn.hideLabel();
         LayoutParams railLp = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
         railLp.rightMargin = Ui.dp(c, 12);
         railLp.bottomMargin = Ui.dp(c, 22);
@@ -791,8 +789,10 @@ public class VideoPage extends FrameLayout {
         mixPanel.setVisibility(GONE);
         mixPanel.setFocusable(true);
         mixPanel.setFocusableInTouchMode(false);
-        // 触屏版侧栏不透明
-        mixPanel.setBackgroundColor(Ui.hasTouch(c) ? 0xFF161719 : 0xF2161719);
+        // 触屏版侧栏不透明贴边；电视端和评论栏一样做成圆角浮动卡片
+        boolean touchUi = Ui.hasTouch(c);
+        if (touchUi) mixPanel.setBackgroundColor(0xFF161719);
+        else mixPanel.setBackground(Ui.round(c, 0xF2161719, 20));
         FocusScrollView sv = new FocusScrollView(c);
         sv.setFillViewport(true);
         sv.setVerticalScrollBarEnabled(false);
@@ -802,8 +802,15 @@ public class VideoPage extends FrameLayout {
         Ui.padding(mixBody, 0, panelCoversScreen() ? 56 : 0, 0, 24);
         sv.addView(mixBody, new FrameLayout.LayoutParams(-1, -2));
         mixPanel.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-        // 合集面板宽度和评论/创作者面板一致
-        addView(mixPanel, new FrameLayout.LayoutParams(sidePanelWidth(), -1, Gravity.END));
+        // 合集面板宽度和评论/创作者面板一致；电视端四周留白和评论卡片一致
+        FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(sidePanelWidth(), -1, Gravity.END);
+        if (!touchUi) {
+            int m = Ui.dp(c, 14);
+            mlp.topMargin = m;
+            mlp.bottomMargin = m;
+            mlp.rightMargin = m;
+        }
+        addView(mixPanel, mlp);
     }
 
     private void toggleMixPanel() {

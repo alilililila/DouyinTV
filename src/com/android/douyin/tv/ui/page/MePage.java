@@ -204,8 +204,7 @@ public class MePage extends ShellPage {
         col.addView(header, Ui.margin(-1, -2, -outEdge, outTop, -outEdge, Ui.dp(c, 18)));
         paintProfile();
 
-        // 2. 分区标签栏：等分铺满整行（触摸版拉到屏幕两边，不留左右空）
-        boolean touchTabs = Ui.hasTouch(c);
+        // 2. 分区标签栏：等分铺满整行，拉到屏幕两边
         LinearLayout tabRow = Ui.row(c);
         tabRow.setGravity(Gravity.CENTER_VERTICAL);
         tabRow.setClipChildren(false);
@@ -220,16 +219,14 @@ public class MePage extends ShellPage {
             tabViews[i] = tab;
             tabRow.addView(tab, new LinearLayout.LayoutParams(0, Ui.dp(c, 38), 1f));
         }
-        // 触摸版用负边距把整行顶到屏幕两边；电视版保留左右留白
-        int outTab = touchTabs ? -Ui.dp(c, 56) : 0;
+        // 用负边距把整行顶到屏幕两边，电视端与触摸端一致
+        int outTab = -Ui.dp(c, 56);
         // 白线是整行底部那条贯穿细线，和选中格的黄线压在同一基线上；黄线在上层盖住对应那一格
         FrameLayout tabWrap = new FrameLayout(c);
         tabWrap.addView(tabRow, new FrameLayout.LayoutParams(-1, -2));
-        if (touchTabs) {
-            View divider = new View(c);
-            divider.setBackgroundColor(0x26FFFFFF);
-            tabWrap.addView(divider, new FrameLayout.LayoutParams(-1, Ui.dp(c, 1), Gravity.BOTTOM));
-        }
+        View divider = new View(c);
+        divider.setBackgroundColor(0x26FFFFFF);
+        tabWrap.addView(divider, new FrameLayout.LayoutParams(-1, Ui.dp(c, 1), Gravity.BOTTOM));
         col.addView(tabWrap, Ui.margin(-1, -2, outTab, 0, outTab, Ui.dp(c, 6)));
         tabSummary = Ui.text(c, "", 13, Ui.TEXT_3, false);
         tabSummary.setGravity(Gravity.RIGHT);
@@ -628,8 +625,8 @@ public class MePage extends ShellPage {
         if (tab < 3 && moreAvailable[tab] && !loading[tab] && data.size() <= 18) {
             loadNextPage(tab);
         }
-        // 触摸版作品网格撑满屏幕；电视版保留左右留白
-        int outGrid = Ui.hasTouch(c) ? -Ui.dp(c, 56) : 0;
+        // 作品网格撑满屏幕，电视端与触摸端一致
+        int outGrid = -Ui.dp(c, 56);
         contentHost.addView(box, Ui.margin(-1, -2, outGrid, 0, outGrid, 0));
     }
 
