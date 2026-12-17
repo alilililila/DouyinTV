@@ -1,6 +1,5 @@
 package com.android.douyin.tv.ui.page;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -8,7 +7,6 @@ import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -62,13 +60,13 @@ public class FollowPage extends ShellPage {
     private boolean loadedOnce;
     private boolean showingLogin;
     private boolean showingContent;
-    // 触摸版创作者侧栏：复用视频页的 CreatorPanel，左边页面和顶栏一起收缩
+    // 触摸版创作者侧栏：复用视频页的 CreatorPanel，左侧内容不收缩，只收顶部菜单
     private CreatorPanel creatorPanel;
-    private ValueAnimator layoutAnim;
 
     public FollowPage(Context c, ShellHost host) {
         super(c);
         this.host = host;
+        setClipChildren(false);
         setBackgroundColor(Ui.BG);
         scroll = new FocusScrollView(c);
         scroll.setFillViewport(true);
@@ -495,12 +493,14 @@ public class FollowPage extends ShellPage {
             }
 
             @Override public void onOpenChanged(boolean open) {
-                animateLeftWidth(open);
                 host.onSidePanelChanged(open);
             }
         });
-        addView(creatorPanel, new FrameLayout.LayoutParams(
-                CreatorPanel.panelWidth(c), -1, Gravity.END));
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
+                CreatorPanel.panelWidth(c), -1, Gravity.END);
+        // 页面在顶栏下面，侧栏往上顶进顶栏同样的高度，打开时和视频页侧栏一样贴到屏幕顶端
+        plp.topMargin = -Ui.dp(c, MainActivity.TOP_BAR_H);
+        addView(creatorPanel, plp);
     }
 
     private void openCreatorPanel(Friend f) {
@@ -508,42 +508,6 @@ public class FollowPage extends ShellPage {
         creatorPanel.open(f.secUid, f.name, f.avatar, -1);
     }
 
-    private void animateLeftWidth(final boolean open) {
-        Context c = getContext();
-        final int sw = getResources().getDisplayMetrics().widthPixels;
-        final int panelW = CreatorPanel.panelWidth(c);
-        final int to = open ? Math.max(Ui.dp(c, 160), sw - panelW) : sw;
-        if (layoutAnim != null) {
-            layoutAnim.cancel();
-            layoutAnim = null;
-        }
-        final int from = scroll.getWidth() > 0 ? scroll.getWidth() : sw;
-        if (from == to) {
-            setScrollWidth(open ? to : ViewGroup.LayoutParams.MATCH_PARENT);
-            return;
-        }
-        ValueAnimator an = ValueAnimator.ofInt(from, to);
-        an.setDuration(150);
-        an.setInterpolator(new DecelerateInterpolator());
-        an.addUpdateListener(a -> setScrollWidth((Integer) a.getAnimatedValue()));
-        an.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(android.animation.Animator a) {
-                if (layoutAnim != a) return;
-                layoutAnim = null;
-                setScrollWidth(open ? to : ViewGroup.LayoutParams.MATCH_PARENT);
-            }
-        });
-        layoutAnim = an;
-        an.start();
-    }
-
-    private void setScrollWidth(int width) {
-        ViewGroup.LayoutParams lp = scroll.getLayoutParams();
-        if (lp != null && lp.width != width) {
-            lp.width = width;
-            scroll.setLayoutParams(lp);
-        }
-    }
     /** 关注视频翻页：接口没有游标，用已见 id 去重，一次拿不到新内容就停。 */
     private final class FollowPager implements InlinePlayer.Pager {
         private boolean more = true;

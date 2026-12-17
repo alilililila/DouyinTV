@@ -21,6 +21,7 @@ import com.android.douyin.tv.model.Aweme;
 import com.android.douyin.tv.model.UserProfile;
 import com.android.douyin.tv.net.DouyinApi;
 import com.android.douyin.tv.ui.DanmakuView;
+import com.android.douyin.tv.ui.CreatorPanel;
 import com.android.douyin.tv.ui.IconView;
 import com.android.douyin.tv.ui.Ui;
 import com.android.douyin.tv.ui.VideoPage;
@@ -607,6 +608,12 @@ public class MePage extends ShellPage {
         box.setClipToPadding(false);
 
         CardGrid grid = new CardGrid(c);
+        if (Ui.hasTouch(c)) {
+            // 触摸版直接复用创作者侧栏那张作品卡（同一张封面 + 点赞角标）
+            grid.setCardFactory((item, index, widthDp, heightDp) ->
+                    CreatorPanel.buildCard(c, item.cover, item.badge,
+                            Ui.dp(c, widthDp), Ui.dp(c, heightDp)));
+        }
         grid.setData(gridEntries(tab, data, 0));
         grid.setOnPick(card -> {
             int pos = (Integer) card.payload;
@@ -866,7 +873,31 @@ public class MePage extends ShellPage {
         if (!logged() || profile != null || profileLoading) return;
         profileLoading = true;
         int generation = accountGeneration;
-        Async.run(() -> UserProfile.from(App.get().api().selfUser()), (value, error) -> {
+        Async.run(() -> {
+            DouyinApi api = App.get().api();
+            UserProfile p = UserProfile.from(api.selfUser());
+            // 自己的资料接口有时只给基础字段：缺简介或背景图时再用主页资料接口补齐
+            if (p != null && !p.secUid.isEmpty() && (p.signature.isEmpty() || p.cover.isEmpty())) {
+                try {
+                    UserProfile full = api.profile(p.secUid);
+                    if (full != null) {
+                        if (full.nickname.isEmpty()) full.nickname = p.nickname;
+                        if (full.avatar.isEmpty()) full.avatar = p.avatar;
+                        if (full.signature.isEmpty()) full.signature = p.signature;
+                        if (full.cover.isEmpty()) full.cover = p.cover;
+                        if (full.uniqueId.isEmpty()) full.uniqueId = p.uniqueId;
+                        if (full.ip.isEmpty()) full.ip = p.ip;
+                        if (full.gender.isEmpty()) full.gender = p.gender;
+                        if (full.likes <= 0) full.likes = p.likes;
+                        if (full.following <= 0) full.following = p.following;
+                        if (full.followers <= 0) full.followers = p.followers;
+                        p = full;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            return p;
+        }, (value, error) -> {
             if (generation != accountGeneration || !logged()) return;
             profileLoading = false;
             if (value != null) {

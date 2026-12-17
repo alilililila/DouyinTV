@@ -42,7 +42,7 @@ import java.util.Set;
 
 public class MainActivity extends Activity implements FeedView.Host {
     private static final int REQ_LOGIN = 100;
-    private static final int TOP_BAR_H = 56;
+    public static final int TOP_BAR_H = 56;
     private static final String[] TAB_NAMES = {"直播", "关注", "推荐", "搜索", "我的"};
     private static final int TAB_LIVE = 0, TAB_FOLLOW = 1, TAB_FEED = 2, TAB_SEARCH = 3, TAB_ME = 4;
     /** 视频流 tab：铺满全屏、顶栏透明、右栏可用，焦点也直接给播放器。 */
@@ -175,6 +175,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         // 关注流的 FeedView 不在这里建：第一次点「关注」时才 new，避免多一个播放器实例占内存
 
         pageHost = new FrameLayout(this);
+        pageHost.setClipChildren(false);
         pageHost.setBackgroundColor(Ui.BG);
         pageHost.setVisibility(View.GONE);
         root.addView(pageHost, match());
@@ -406,11 +407,13 @@ public class MainActivity extends Activity implements FeedView.Host {
     private void updateDockAppearance(boolean animateVisibility) {
         if (dockHost == null) return;
         boolean streamTab = isStreamTab(selected);
+        // 触摸版「我的」页封面铺到屏幕顶端，顶部菜单透明叠在背景图上
+        boolean clearTop = streamTab || (selected == TAB_ME && Ui.hasTouch(this));
         applyDockLayout();
         if (root != null && root.getChildCount() > 0 && root.getChildAt(root.getChildCount() - 1) != dockHost) {
             dockHost.bringToFront();
         }
-        if (streamTab) {
+        if (clearTop) {
             // 顶部不再铺黑色渐变，标签文字靠自身投影压住画面
             dockHost.setBackground(null);
             dockPillGroup.setBackground(null);
@@ -423,7 +426,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         dockPillGroup.setDescendantFocusability(dockOpen
                 ? ViewGroup.FOCUS_AFTER_DESCENDANTS : ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         FrameLayout.LayoutParams pp = (FrameLayout.LayoutParams) pageHost.getLayoutParams();
-        int wantTop = streamTab ? 0 : Ui.dp(this, TOP_BAR_H);
+        int wantTop = clearTop ? 0 : Ui.dp(this, TOP_BAR_H);
         if (pp.topMargin != wantTop) {
             pp.topMargin = wantTop;
             pageHost.setLayoutParams(pp);
@@ -470,7 +473,8 @@ public class MainActivity extends Activity implements FeedView.Host {
         if (dockHost == null) return;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dockHost.getLayoutParams();
         if (lp == null) return;
-        boolean shrink = sidePanelOpen && Ui.hasTouch(this) && isStreamTab(selected);
+        boolean shrink = sidePanelOpen && Ui.hasTouch(this)
+                && (isStreamTab(selected) || selected == TAB_FOLLOW);
         int wantW;
         int wantGravity;
         if (shrink) {

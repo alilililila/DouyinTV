@@ -234,7 +234,9 @@ public class CreatorPanel extends FrameLayout {
                 body.addView(row, Ui.lp(-1, -2));
             }
             final int index = i;
-            View card = card(c, posts.get(i), cardW, cardH);
+            Aweme aweme = posts.get(i);
+            View card = buildCard(c, aweme.poster(),
+                    aweme.diggCount > 0 ? Ui.count(aweme.diggCount) : "", cardW, cardH);
             card.setOnClickListener(v -> {
                 if (listener != null) listener.onPick(new ArrayList<>(posts), index, v);
                 closeNow();
@@ -272,8 +274,8 @@ public class CreatorPanel extends FrameLayout {
         });
     }
 
-    /** 作品卡：只有封面 + 左下角点赞数，和「我的」页、作者页卡片一致。 */
-    private View card(Context c, Aweme a, int w, int h) {
+    /** 作品卡：只有封面 + 左下角点赞数，创作者侧栏和「我的」页共用这一张。 */
+    public static View buildCard(Context c, String cover, String diggText, int wPx, int hPx) {
         FrameLayout box = new FrameLayout(c);
         box.setFocusable(true);
         box.setClickable(true);
@@ -284,12 +286,11 @@ public class CreatorPanel extends FrameLayout {
         iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         iv.setBackgroundColor(Ui.SKELETON);
         box.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-        String cover = a.poster();
-        if (cover != null && !cover.isEmpty()) Images.load(cover, iv, w, 0);
+        if (cover != null && !cover.isEmpty()) Images.load(cover, iv, wPx, 0);
 
-        if (a.diggCount > 0) {
+        if (diggText != null && !diggText.isEmpty()) {
             LinearLayout digg = com.android.douyin.tv.ui.widget.PosterCard.buildDiggBadge(c);
-            com.android.douyin.tv.ui.widget.PosterCard.setDiggText(digg, Ui.count(a.diggCount));
+            com.android.douyin.tv.ui.widget.PosterCard.setDiggText(digg, diggText);
             FrameLayout.LayoutParams dp = new FrameLayout.LayoutParams(-2, -2,
                     Gravity.BOTTOM | Gravity.LEFT);
             int m = Ui.dp(c, 7);

@@ -41,8 +41,14 @@ public class CardGrid extends LinearLayout {
 
     public interface OnPick { void onPick(Card card); }
 
+    /** 自定义卡片外观（例如「我的」页复用创作者卡片）；返回 null 时用默认 PosterCard。 */
+    public interface CardFactory {
+        View create(Card item, int index, int widthDp, int heightDp);
+    }
+
     private final List<Card> data = new ArrayList<>();
     private OnPick onPick;
+    private CardFactory cardFactory;
     private Runnable nearEnd;
     private int batch = 24;
     private int shown;
@@ -132,6 +138,8 @@ public class CardGrid extends LinearLayout {
     }
 
     public void setOnPick(OnPick pick) { onPick = pick; }
+
+    public void setCardFactory(CardFactory factory) { cardFactory = factory; }
 
     public void setOnNearEnd(Runnable callback) { nearEnd = callback; }
 
@@ -291,17 +299,22 @@ public class CardGrid extends LinearLayout {
     }
 
     private View makeCard(final Card item, final int index) {
-        final PosterCard card = new PosterCard(getContext(), cardW, cardH);
-        card.id = item.id;
-        card.payload = item.payload;
-        card.bind(item.cover, item.title, item.badge, item.topBadge, item.subtitle);
-        card.setTag(index);
-        item.view = card;
-        card.setOnClickListener(v -> {
+        View view = cardFactory == null ? null
+                : cardFactory.create(item, index, cardW, cardH);
+        if (view == null) {
+            PosterCard card = new PosterCard(getContext(), cardW, cardH);
+            card.id = item.id;
+            card.payload = item.payload;
+            card.bind(item.cover, item.title, item.badge, item.topBadge, item.subtitle);
+            view = card;
+        }
+        view.setTag(index);
+        item.view = view;
+        view.setOnClickListener(v -> {
             if (!v.hasFocus()) v.requestFocus();
             if (onPick != null) onPick.onPick(item);
         });
-        return card;
+        return view;
     }
 
     public void focusFirst() {
