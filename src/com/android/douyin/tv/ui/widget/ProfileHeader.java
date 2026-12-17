@@ -34,6 +34,7 @@ public class ProfileHeader extends LinearLayout {
     private final TextView bioView;
     private final TextView[] statNums = new TextView[3];
     private final LinearLayout tagRow;
+    private final LinearLayout idRow;
 
     public ProfileHeader(Context c) {
         super(c);
@@ -54,7 +55,7 @@ public class ProfileHeader extends LinearLayout {
                 new int[]{0x80000000, 0x26000000, 0x00000000}));
         coverBox.addView(scrim, new FrameLayout.LayoutParams(-1, coverH));
 
-        LinearLayout idRow = Ui.row(c);
+        idRow = Ui.row(c);
         idRow.setGravity(Gravity.CENTER_VERTICAL);
         Ui.padding(idRow, 18, 0, 18, 12 + CARD_OVERLAP_DP);
 
@@ -131,13 +132,11 @@ public class ProfileHeader extends LinearLayout {
         addView(sheet, sheetLp);
     }
 
-    /** 覆盖在封面右上角的按钮（「我的」页的登录/退出）。 */
-    public void addTopEnd(View v) {
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2,
-                Gravity.TOP | Gravity.END);
-        lp.topMargin = Ui.dp(getContext(), 8);
-        lp.rightMargin = Ui.dp(getContext(), 10);
-        coverBox.addView(v, lp);
+    /** 放在昵称/抖音号两行右侧的按钮（「我的」页的登录/退出），和文字同一行对齐。 */
+    public void addIdRowEnd(View v) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = Ui.dp(getContext(), 8);
+        idRow.addView(v, lp);
     }
 
     /**

@@ -197,7 +197,7 @@ public class MePage extends ShellPage {
         sessionButton.setId(View.generateViewId());
         sessionButton.setNextFocusLeftId(sessionButton.getId());
         sessionButton.setNextFocusRightId(sessionButton.getId());
-        header.addTopEnd(sessionButton);
+        header.addIdRowEnd(sessionButton);
         // 触摸版把封面顶到屏幕左右两边和顶边，电视版留在页面留白内
         int outEdge = Ui.hasTouch(c) ? Ui.dp(c, 56) : 0;
         int outTop = Ui.hasTouch(c) ? -Ui.dp(c, 26) : 0;
@@ -873,31 +873,7 @@ public class MePage extends ShellPage {
         if (!logged() || profile != null || profileLoading) return;
         profileLoading = true;
         int generation = accountGeneration;
-        Async.run(() -> {
-            DouyinApi api = App.get().api();
-            UserProfile p = UserProfile.from(api.selfUser());
-            // 自己的资料接口有时只给基础字段：缺简介或背景图时再用主页资料接口补齐
-            if (p != null && !p.secUid.isEmpty() && (p.signature.isEmpty() || p.cover.isEmpty())) {
-                try {
-                    UserProfile full = api.profile(p.secUid);
-                    if (full != null) {
-                        if (full.nickname.isEmpty()) full.nickname = p.nickname;
-                        if (full.avatar.isEmpty()) full.avatar = p.avatar;
-                        if (full.signature.isEmpty()) full.signature = p.signature;
-                        if (full.cover.isEmpty()) full.cover = p.cover;
-                        if (full.uniqueId.isEmpty()) full.uniqueId = p.uniqueId;
-                        if (full.ip.isEmpty()) full.ip = p.ip;
-                        if (full.gender.isEmpty()) full.gender = p.gender;
-                        if (full.likes <= 0) full.likes = p.likes;
-                        if (full.following <= 0) full.following = p.following;
-                        if (full.followers <= 0) full.followers = p.followers;
-                        p = full;
-                    }
-                } catch (Exception ignored) {
-                }
-            }
-            return p;
-        }, (value, error) -> {
+        Async.run(() -> UserProfile.from(App.get().api().selfUser()), (value, error) -> {
             if (generation != accountGeneration || !logged()) return;
             profileLoading = false;
             if (value != null) {

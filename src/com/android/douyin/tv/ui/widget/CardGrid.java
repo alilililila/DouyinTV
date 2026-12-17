@@ -283,7 +283,9 @@ public class CardGrid extends LinearLayout {
                 rp.bottomMargin = rowGap;
                 addView(row, rp);
             }
-            row.addView(makeCard(data.get(i), i), cardParams(col));
+            LinearLayout.LayoutParams lp = cardParams(col);
+            if (cardFactory != null) lp.height = Ui.dp(getContext(), cardH);
+            row.addView(makeCard(data.get(i), i), lp);
             col = (col + 1) % cols;
         }
         shown = end;
