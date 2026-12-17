@@ -129,7 +129,6 @@ public class VideoPage extends FrameLayout {
     private final Ui.IconButton commentLabel;
     private final Ui.IconButton collectLabel;
     private FrameLayout commentPanel;
-    private LinearLayout commentBox;
     private LinearLayout commentListBox;
     private TextView commentTitle;
     private TextView commentCountText;
@@ -146,7 +145,6 @@ public class VideoPage extends FrameLayout {
     private FrameLayout creatorPanel;
     private LinearLayout creatorBody;
     private boolean creatorOpen;
-    private boolean creatorPostsReady;
     private String creatorSecUid = "";
     /** 创作者面板的作品：滚到底按 postPage 的 max_cursor 继续拉，追加进同一份列表。 */
     private final List<Aweme> creatorPosts = new ArrayList<>();
@@ -566,10 +564,10 @@ public class VideoPage extends FrameLayout {
 
         boolean touchUi = Ui.hasTouch(c);
         LinearLayout box = Ui.column(c);
-        commentBox = box;
         // 触屏版贴边铺满，用直角，且不要透明（视频透过面板会花）
         box.setBackground(Ui.round(c, touchUi ? 0xFF161719 : 0xF2161719, touchUi ? 0 : 20));
-        applyPanelPadding(box);
+        Ui.padding(box, touchUi ? 16 : 26, touchUi ? (panelCoversScreen() ? 66 : 10) : 22,
+                touchUi ? 16 : 26, touchUi ? 8 : 18);
 
         // 顶部一条：左边是大标题，右边一个关闭
         LinearLayout head = Ui.row(c);
@@ -661,7 +659,6 @@ public class VideoPage extends FrameLayout {
         if (creatorOpen) closeCreatorPanel();
         if (mixOpen) closeMixPanel();
         ensureCommentPanel();
-        syncPanelLayouts();
         applyCommentLayout(true);
         commentsOpen = true;
         hideChrome();
@@ -733,13 +730,12 @@ public class VideoPage extends FrameLayout {
         // 滚到接近底部继续拉该作者的下一页作品
         sv.setOnNearBottom(this::loadMoreCreator);
         creatorBody = Ui.column(c);
-        // 网格要贴边铺满，所以外层不留边，头部自己带内边距；满屏侧栏给顶部菜单让位
-        applyBodyPadding(creatorBody);
+        // 网格要贴边铺满，所以外层不留边，头部自己带内边距
+        Ui.padding(creatorBody, 0, 0, 0, 24);
         sv.addView(creatorBody, new FrameLayout.LayoutParams(-1, -2));
         creatorPanel.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-        int sw = c.getResources().getDisplayMetrics().widthPixels;
         addView(creatorPanel, new FrameLayout.LayoutParams(
-                sidePanelWidth(), -1, Gravity.END));
+                creatorPanelWidth(), -1, Gravity.END));
     }
 
     /** 右侧面板（评论 / 创作者 / 合集）统一宽度：小屏直接撑满全屏；否则最宽 380dp，窄屏按屏宽比例收。 */
@@ -758,37 +754,11 @@ public class VideoPage extends FrameLayout {
         return Ui.hasTouch(c) && sidePanelWidth() >= sw;
     }
 
-    private void applyPanelPadding(LinearLayout box) {
-        if (box == null) return;
-        Context c = box.getContext();
-        boolean touchUi = Ui.hasTouch(c);
-        Ui.padding(box, touchUi ? 16 : 26, touchUi ? (panelCoversScreen() ? 66 : 10) : 22,
-                touchUi ? 16 : 26, touchUi ? 8 : 18);
-    }
-
-    private void applyBodyPadding(LinearLayout body) {
-        if (body == null) return;
-        Ui.padding(body, 0, panelCoversScreen() ? 56 : 0, 0, 24);
-    }
-
-    /** 屏幕旋转/面板重建后，把已存在侧栏的宽度和内边距同步成当前屏幕大小。 */
-    private void syncPanelLayouts() {
-        int w = sidePanelWidth();
-        applyPanelWidth(commentPanel, w);
-        applyPanelWidth(creatorPanel, w);
-        applyPanelWidth(mixPanel, w);
-        applyPanelPadding(commentBox);
-        applyBodyPadding(creatorBody);
-        applyBodyPadding(mixBody);
-    }
-
-    private void applyPanelWidth(View panel, int w) {
-        if (panel == null) return;
-        android.view.ViewGroup.LayoutParams lp = panel.getLayoutParams();
-        if (lp != null && lp.width != w) {
-            lp.width = w;
-            panel.setLayoutParams(lp);
-        }
+    /** 创作者侧栏保持旧版窄面板（最宽 380dp / 屏宽 34%），作品卡片才会跟着缩小对齐，不按竖屏整屏铺开。 */
+    private int creatorPanelWidth() {
+        Context c = getContext();
+        int sw = c.getResources().getDisplayMetrics().widthPixels;
+        return Math.min(Ui.dp(c, 380), Math.round(sw * COMMENT_PANEL_RATIO));
     }
 
     private void openCreatorPanel() {
@@ -801,7 +771,6 @@ public class VideoPage extends FrameLayout {
         if (commentsOpen) closeComments();
         if (mixOpen) closeMixPanel();
         ensureCreatorPanel();
-        syncPanelLayouts();
         creatorOpen = true;
         creatorSecUid = secUid;
         applyCommentLayout(true);
@@ -847,7 +816,6 @@ public class VideoPage extends FrameLayout {
 
     private void renderCreatorLoading() {
         Context c = getContext();
-        creatorPostsReady = false;
         creatorBody.removeAllViews();
         Aweme a = item;
         // 加载态先按 feed 自带的作者信息占住头部，接口慢或被风控时也不空着
@@ -962,12 +930,10 @@ public class VideoPage extends FrameLayout {
             creatorLoadingMore = false;
 
             if (posts.isEmpty()) {
-                creatorPostsReady = true;
                 TextView empty = Ui.text(c, "这个作者暂时没有可播放的作品", 13, Ui.TEXT_3, false);
                 creatorBody.addView(empty, Ui.margin(-1, -2, Ui.dp(c, 22), Ui.dp(c, 10), Ui.dp(c, 22), 0));
                 return;
             }
-            creatorPostsReady = true;
             addCreatorCards(c, 0);
         }
     }
@@ -977,7 +943,7 @@ public class VideoPage extends FrameLayout {
      * from 不在整行开头时先撤掉那条不完整的行再重排，末列用权重补齐避免取整留缝。
      */
     private void addCreatorCards(Context c, int from) {
-        int panelW = sidePanelWidth();
+        int panelW = creatorPanelWidth();
         int cardW = Math.max(1, panelW / 3);
         int cardH = Math.round(cardW * 4f / 3f);
         int start = from - from % 3;
@@ -985,11 +951,8 @@ public class VideoPage extends FrameLayout {
             creatorBody.removeViewAt(creatorBody.getChildCount() - 1);
         }
         LinearLayout row = null;
-        int rowStart = 0, rowEnd = 0;
         for (int i = start; i < creatorPosts.size(); i++) {
             if (i % 3 == 0) {
-                rowStart = i;
-                rowEnd = Math.min(i + 3, creatorPosts.size());
                 row = Ui.row(c);
                 row.setClipChildren(false);
                 creatorBody.addView(row, Ui.lp(-1, -2));
@@ -1001,9 +964,8 @@ public class VideoPage extends FrameLayout {
                 if (actions != null) actions.onCreatorPostPicked(creatorPosts, index, v);
                 closeCreatorPanelNow();
             });
-            // 整行 3 张时末列用权重补齐取整余数；不满 3 张的末行保持和其他卡片同宽，不被拉宽
-            boolean stretch = i == rowEnd - 1 && rowEnd - rowStart == 3;
-            row.addView(card, Ui.lp(stretch ? 0 : cardW, cardH, stretch ? 1f : 0f));
+            boolean lastCol = (i % 3 == 2) || i == creatorPosts.size() - 1;
+            row.addView(card, Ui.lp(lastCol ? 0 : cardW, cardH, lastCol ? 1f : 0f));
             if (i % 3 == 2) row = null;
         }
     }
@@ -1084,7 +1046,7 @@ public class VideoPage extends FrameLayout {
         // 合集动辄几十集：滚到接近底部继续拉下一页
         sv.setOnNearBottom(this::loadMoreMix);
         mixBody = Ui.column(c);
-        applyBodyPadding(mixBody);
+        Ui.padding(mixBody, 0, panelCoversScreen() ? 56 : 0, 0, 24);
         sv.addView(mixBody, new FrameLayout.LayoutParams(-1, -2));
         mixPanel.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         // 合集面板宽度和评论/创作者面板一致
@@ -1106,7 +1068,6 @@ public class VideoPage extends FrameLayout {
         if (commentsOpen) closeComments();
         if (creatorOpen) closeCreatorPanel();
         ensureMixPanel();
-        syncPanelLayouts();
         mixOpen = true;
         mixPlayingName = a.mixName == null ? "" : a.mixName.trim();
         applyCommentLayout(true);
@@ -2492,8 +2453,9 @@ public class VideoPage extends FrameLayout {
         if (!Ui.hasTouch(getContext())) return;
         final int sw = getResources().getDisplayMetrics().widthPixels;
         final int from = mediaClipWidth > 0 ? mediaClipWidth : sw;
+        final int panelW = creatorOpen ? creatorPanelWidth() : sidePanelWidth();
         final int to = open
-                ? Math.max(Ui.dp(getContext(), 160), sw - sidePanelWidth())
+                ? Math.max(Ui.dp(getContext(), 160), sw - panelW)
                 : sw;
         if (layoutAnim != null) {
             ValueAnimator old = layoutAnim;
@@ -2647,15 +2609,6 @@ public class VideoPage extends FrameLayout {
         super.onSizeChanged(w, h, oldw, oldh);
         if (player != null) applyVideoSize(player.getVideoSize());
         else if (item != null) fitMedia(item.videoWidth, item.videoHeight);
-        if (w != oldw) {
-            syncPanelLayouts();
-            // 创作者作品网格按侧栏宽度算卡片尺寸：横竖屏切换后按新宽度重排，避免卡片越出侧栏
-            if (creatorPostsReady && creatorBody != null && creatorBody.getChildCount() > 1
-                    && !creatorPosts.isEmpty()) {
-                while (creatorBody.getChildCount() > 1) creatorBody.removeViewAt(1);
-                addCreatorCards(getContext(), 0);
-            }
-        }
     }
 
     @Override protected void onDetachedFromWindow() {
