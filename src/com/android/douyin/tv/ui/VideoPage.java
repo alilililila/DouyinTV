@@ -738,10 +738,13 @@ public class VideoPage extends FrameLayout {
                 sidePanelWidth(), -1, Gravity.END));
     }
 
-    /** 右侧面板（评论 / 创作者 / 合集）统一宽度：最宽 372dp，窄屏按屏宽比例收。 */
+    /** 右侧面板（评论 / 创作者 / 合集）统一宽度：小屏直接撑满全屏；否则最宽 380dp，窄屏按屏宽比例收。 */
     private int sidePanelWidth() {
+        Context c = getContext();
         int sw = getResources().getDisplayMetrics().widthPixels;
-        return Math.min(Ui.dp(getContext(), 380), Math.round(sw * COMMENT_PANEL_RATIO));
+        // 触摸设备屏幕不够宽（不足 1000dp）时侧栏直接铺满全屏，正文区不再挤成一条
+        if (Ui.hasTouch(c) && sw < Ui.dp(c, 1000)) return sw;
+        return Math.min(Ui.dp(c, 380), Math.round(sw * COMMENT_PANEL_RATIO));
     }
 
     private void openCreatorPanel() {
@@ -1409,15 +1412,12 @@ public class VideoPage extends FrameLayout {
         t.replyViews.clear();
         LinearLayout col = Ui.column(c);
         if (t.loading) {
-            // 和评论首屏、创作者栏同一款加载标，不写「正在加载回复」文字
+            // 和评论首屏、创作者栏同一款加载标，居中显示；不写「正在加载回复」文字
             LinearLayout loadRow = Ui.row(c);
-            loadRow.setGravity(Gravity.CENTER_VERTICAL);
-            loadRow.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 6));
-            DouyinLoader loader = new DouyinLoader(c);
-            LinearLayout.LayoutParams llp = Ui.lpm(Ui.dp(c, 18), Ui.dp(c, 18));
-            llp.leftMargin = Ui.dp(c, 10);
-            loadRow.addView(loader, llp);
-            col.addView(loadRow, Ui.lp(-1, -2));
+            loadRow.setGravity(Gravity.CENTER_HORIZONTAL);
+            loadRow.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
+            loadRow.addView(new DouyinLoader(c), Ui.lpm(Ui.dp(c, 18), Ui.dp(c, 18)));
+            t.repliesCol.addView(loadRow, Ui.lp(-1, -2));
         }
         int count = Math.min(t.shown, t.replies.size());
         for (int i = 0; i < count; i++) {
@@ -1649,14 +1649,10 @@ public class VideoPage extends FrameLayout {
             text.addView(body);
         }
         if (hasImages) {
-            // 评论配图：方图、每行最多 3 张，最多 9 张；按侧栏正文实际宽度收，窄屏不会溢出
+            // 评论配图：90dp 方图、每行最多 3 张，最多 9 张（小屏侧栏已撑满全屏，放得下）
             LinearLayout imgWrap = Ui.column(c);
             imgWrap.setPadding(0, Ui.dp(c, 6), 0, 0);
-            int gap = Ui.dp(c, 5);
-            int boxPad = Ui.dp(c, Ui.hasTouch(c) ? 16 : 26);
-            int avail = sidePanelWidth() - boxPad * 2 - Ui.dp(c, 20) - avatarPx - Ui.dp(c, 10);
-            int sz = Math.min(Ui.dp(c, 90), (avail - gap * 2) / 3);
-            if (sz < Ui.dp(c, 48)) sz = Ui.dp(c, 48);
+            int sz = Ui.dp(c, 90), gap = Ui.dp(c, 5);
             LinearLayout imgRow = null;
             for (int i = 0; i < ci.images.size(); i++) {
                 if (i % 3 == 0) {

@@ -136,7 +136,8 @@ final class OfficialIcons {
                 return p;
             }
             case IconView.HEART:
-                return fit(parse(D_HEART), 22f);
+                // 与评论气泡同宽（评论官方 path 本身占 20 格），避免爱心看着比评论大一圈
+                return fit(parse(D_HEART), 20f);
             case IconView.STAR:
                 return fit(parse(D_STAR), 21f);
             default:
