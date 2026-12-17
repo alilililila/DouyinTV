@@ -1512,7 +1512,6 @@ public class VideoPage extends FrameLayout {
     }
 
     private static final int REQ_SAVE_IMAGE = 9013;
-    private static String pendingSaveImage;
     private static boolean savingImage;
 
     /** 点评论配图：全屏黑底看大图，点画面或按返回键关闭；长按保存到相册。 */
@@ -1556,32 +1555,17 @@ public class VideoPage extends FrameLayout {
         }
         // API 23~28 写公共相册需要动态申请存储权限；29+ 走 MediaStore 不需要。
         if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28 && !hasStoragePermission(act)) {
-            pendingSaveImage = url;
             try {
                 android.app.Activity.class.getMethod("requestPermissions", String[].class, int.class)
                         .invoke(act, new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},
                                 REQ_SAVE_IMAGE);
+                toast(act, "授权后再长按一次图片保存");
             } catch (Throwable t) {
-                pendingSaveImage = null;
                 toast(act, "无法申请存储权限");
             }
             return;
         }
         saveCommentImageNow(act, url);
-    }
-
-    public static void onSaveImagePermissionResult(android.app.Activity act,
-                                                   int requestCode, int[] grantResults) {
-        if (requestCode != REQ_SAVE_IMAGE) return;
-        String url = pendingSaveImage;
-        pendingSaveImage = null;
-        if (url == null) return;
-        if (grantResults != null && grantResults.length > 0
-                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            saveCommentImageNow(act, url);
-        } else {
-            toast(act, "需要存储权限才能保存图片");
-        }
     }
 
     private static boolean hasStoragePermission(android.app.Activity act) {
@@ -2130,6 +2114,9 @@ public class VideoPage extends FrameLayout {
                         String mime = vf != null && vf.sampleMimeType != null ? vf.sampleMimeType : "?";
                         String color = vf != null && vf.colorInfo != null ? String.valueOf(vf.colorInfo) : "sdr";
                         Diag.i("player", "video-size=" + videoSize.width + "x" + videoSize.height
+                                + " rot=" + videoSize.unappliedRotationDegrees
+                                + " fmt=" + (vf != null ? vf.width + "x" + vf.height
+                                + "r" + vf.rotationDegrees : "?")
                                 + " mime=" + mime + " color=" + color);
                         applyVideoSize(videoSize);
                     }
@@ -2274,7 +2261,10 @@ public class VideoPage extends FrameLayout {
                 ? Math.max(1, Math.round(size.width * size.pixelWidthHeightRatio))
                 : size.width;
         int vh = size.height;
-        post(() -> fitMedia(vw, vh));
+        // 先同步记下真实宽高：回调可能早于页面完成首次测量，避免 onSizeChanged 时拿不到尺寸
+        videoW = vw;
+        videoH = vh;
+        post(() -> fitMedia(videoW, videoH));
     }
 
     /**
@@ -2324,11 +2314,14 @@ public class VideoPage extends FrameLayout {
             height = Math.max(1, Math.round(videoH * scale));
         }
         // 面板打开时画面收进左侧：视频在自己的可用区域里居中，竖屏视频不会被贴到屏幕最左边
-        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(width, height,
-                mediaClipWidth > 0 ? (Gravity.LEFT | Gravity.CENTER_VERTICAL) : Gravity.CENTER);
-        if (mediaClipWidth > 0 && width > 0) {
-            tlp.leftMargin = Math.max(0, (mediaClipWidth - width) / 2);
-        }
+        int gravity = mediaClipWidth > 0 ? (Gravity.LEFT | Gravity.CENTER_VERTICAL) : Gravity.CENTER;
+        int leftMargin = mediaClipWidth > 0 && width > 0
+                ? Math.max(0, (mediaClipWidth - width) / 2) : 0;
+        FrameLayout.LayoutParams old = (FrameLayout.LayoutParams) textureView.getLayoutParams();
+        if (old != null && old.width == width && old.height == height
+                && old.gravity == gravity && old.leftMargin == leftMargin) return;
+        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(width, height, gravity);
+        tlp.leftMargin = leftMargin;
         textureView.setLayoutParams(tlp);
     }
 
@@ -2495,7 +2488,8 @@ public class VideoPage extends FrameLayout {
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         if (player != null) applyVideoSize(player.getVideoSize());
-        else if (item != null) fitMedia(item.videoWidth, item.videoHeight);
+        // player 已有但尺寸回调还没到（或刚记录下 item 宽高）时也要按缓存宽高重新适配
+        fitMedia(videoW, videoH);
     }
 
     @Override protected void onDetachedFromWindow() {

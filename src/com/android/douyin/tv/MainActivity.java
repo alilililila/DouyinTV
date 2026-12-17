@@ -22,7 +22,6 @@ import com.android.douyin.tv.net.DouyinApi;
 import com.android.douyin.tv.ui.FeedView;
 import com.android.douyin.tv.ui.IconView;
 import com.android.douyin.tv.ui.Ui;
-import com.android.douyin.tv.ui.VideoPage;
 import com.android.douyin.tv.ui.page.FollowPage;
 import com.android.douyin.tv.ui.page.LivePage;
 import com.android.douyin.tv.ui.page.MePage;
@@ -1287,10 +1286,5 @@ public class MainActivity extends Activity implements FeedView.Host {
     private void toast(String msg) {
         if (root != null) Ui.notice(root, msg);
         else Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
-    }
-
-    /** API23+ 动态权限回调（编译平台是 API19，不能加 @Override）。 */
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        VideoPage.onSaveImagePermissionResult(this, requestCode, grantResults);
     }
 }
