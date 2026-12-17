@@ -11,7 +11,7 @@ import com.android.douyin.tv.net.DouyinApi;
  * 创作者侧栏和作者主页要的是同一组接口（profile + postPage 第一页），
  * 两处共用一份内存和一个 TTL，既不重复请求，也不各存一份。
  *
- * 只留最近 8 个作者、10 分钟：首屏 20 条作品带着播放地址，体积不小，
+ * 只留最近 8 个作者、30 分钟：首屏 20 条作品带着播放地址，体积不小，
  * 再多就是拿内存换那几秒，不划算。
  */
 public final class ProfileCache {
@@ -34,10 +34,10 @@ public final class ProfileCache {
 
     private static final int MAX_ENTRIES = 8;
     /**
-     * 作者资料和第一页作品都变得很慢：10 分钟内重复开同一个人的面板直接吃缓存，
+     * 作者资料和第一页作品都变得很慢：30 分钟内重复开同一个人的面板直接吃缓存，
      * 一次面板省两个接口，这是最省的一刀（也不会让用户觉得数据旧）。
      */
-    private static final long TTL_MS = 600000L;
+    private static final long TTL_MS = 1800000L;
     /** 两个接口都空手而归后，60 秒内不再为同一个人打请求（风控只会越打越死）。 */
     private static final long MISS_TTL_MS = 60000L;
     private static final Map<String, Entry> CACHE = new HashMap<>();

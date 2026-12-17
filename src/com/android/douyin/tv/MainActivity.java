@@ -68,6 +68,8 @@ public class MainActivity extends Activity implements FeedView.Host {
     private boolean streamChromeVisible;
     /** 触摸版双指放大隐藏全部菜单时，顶部菜单也跟着收起。 */
     private boolean touchChromeHidden;
+    /** 当前视频页右侧面板是否展开（触摸版展开时顶栏收进左侧画面区）。 */
+    private boolean sidePanelOpen;
     private final FrameLayout[] tabViews = new FrameLayout[TAB_NAMES.length];
     private final TextView[] tabLabels = new TextView[TAB_NAMES.length];
     private final View[] tabLines = new View[TAB_NAMES.length];
@@ -366,6 +368,7 @@ public class MainActivity extends Activity implements FeedView.Host {
     private void updateDockAppearance(boolean animateVisibility) {
         if (dockHost == null) return;
         boolean streamTab = isStreamTab(selected);
+        applyDockLayout();
         if (root != null && root.getChildCount() > 0 && root.getChildAt(root.getChildCount() - 1) != dockHost) {
             dockHost.bringToFront();
         }
@@ -422,6 +425,41 @@ public class MainActivity extends Activity implements FeedView.Host {
                 dockHost.setVisibility(View.INVISIBLE);
             }
         }
+    }
+
+    /** 触摸版视频流右侧面板展开时，顶栏收进左侧画面区；其他情况（切到我的/搜索等页面、面板收起）恢复全宽居中。 */
+    private void applyDockLayout() {
+        if (dockHost == null) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dockHost.getLayoutParams();
+        if (lp == null) return;
+        boolean shrink = sidePanelOpen && Ui.hasTouch(this) && isStreamTab(selected);
+        int wantW;
+        int wantGravity;
+        if (shrink) {
+            int sw = getResources().getDisplayMetrics().widthPixels;
+            wantW = Math.round(sw * (1f - com.android.douyin.tv.ui.VideoPage.COMMENT_PANEL_RATIO));
+            wantGravity = Gravity.TOP | Gravity.LEFT;
+        } else {
+            wantW = ViewGroup.LayoutParams.MATCH_PARENT;
+            wantGravity = Gravity.TOP;
+        }
+        if (lp.width != wantW || lp.gravity != wantGravity) {
+            lp.width = wantW;
+            lp.gravity = wantGravity;
+            dockHost.setLayoutParams(lp);
+        }
+    }
+
+    @Override
+    public void onSidePanelChanged(boolean open) {
+        sidePanelOpen = open;
+        applyDockLayout();
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyDockLayout();
     }
 
     private void setStreamFocusBlocked(boolean blocked) {
