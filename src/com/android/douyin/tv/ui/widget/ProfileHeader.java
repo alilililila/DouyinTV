@@ -20,7 +20,7 @@ import com.android.douyin.tv.util.Images;
  */
 public class ProfileHeader extends LinearLayout {
     private static final int AVATAR_DP = 88;
-    private static final int COVER_H_DP = 158;
+    private static final int COVER_H_DP = 170;
     private static final int SHEET_BG = 0xFF121213;
 
     private final FrameLayout coverBox;
@@ -80,7 +80,7 @@ public class ProfileHeader extends LinearLayout {
 
         LinearLayout info = Ui.column(c);
         info.setPadding(Ui.dp(c, 12), 0, 0, Ui.dp(c, 4));
-        nameView = Ui.ellipsis(c, "", 21, 0xFFFFFFFF, 1);
+        nameView = Ui.ellipsis(c, "", 20, 0xFFFFFFFF, 1);
         nameView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         info.addView(nameView);
         idView = Ui.text(c, "", 12, 0xB3FFFFFF, false);

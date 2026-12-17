@@ -8,12 +8,12 @@
 
 抖音第三方 **Android TV / 平板 / 老盒子客户端**，基于 [Amor5207/douyin-tv](https://github.com/Amor5207/douyin-tv) 修改
 
-[![Version](https://img.shields.io/badge/version-26.12-2ea44f?style=flat-square)](../../releases)
+[![Version](https://img.shields.io/badge/version-26.12.17-2ea44f?style=flat-square)](../../releases)
 [![Android](https://img.shields.io/badge/Android-4.4%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#系统要求与安装)
 [![Arch](https://img.shields.io/badge/arch-ARMv7%20%7C%20ARM64%20%7C%20x86%20%7C%20x86__64-16a34a?style=flat-square)](../../releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 
-[下载 26.12](../../releases) · [界面预览](#界面预览) · [本分支改了什么](#本分支改了什么) · [构建项目](#构建项目)
+[下载 26.12.17](../../releases) · [界面预览](#界面预览) · [本分支改了什么](#本分支改了什么) · [构建项目](#构建项目)
 
 <br>
 
@@ -69,7 +69,7 @@
 
 | 项目 | 数值 |
 | --- | --- |
-| 当前版本 | `26.12` |
+| 当前版本 | `26.12.17` |
 | 内部版本号 | `1170` |
 | Android 包名 | `com.android.douyin.tv` |
 
@@ -84,7 +84,7 @@
 | 解码能力 | 支持 H.264 / H.265 硬件解码 |
 | 架构兼容 | 纯 Java 实现，32 位 / 64 位 ARM 与 x86 全架构通用 |
 
-1. 从 [Releases](../../releases) 下载 `DouyinTV-26.12-android4.4-api19.apk`（通用包，Android 4.4 起可装）。如需 Android 6.0 起的 minSdk 版本，可按下方「构建项目」自行出一个，功能完全相同。
+1. 从 [Releases](../../releases) 下载 `DouyinTV-26.12.17-android4.4-api19.apk`（通用包，Android 4.4 起可装）。如需 Android 6.0 起的 minSdk 版本，可按下方「构建项目」自行出一个，功能完全相同。
 2. 通过 U 盘、局域网传输或 ADB 安装到电视、盒子或平板。
 3. 打开应用后用手机抖音 App 扫码登录即可开始刷视频、看直播（不登录也能看，只是「我的」「关注」没内容）。
 
@@ -126,7 +126,7 @@ MIN_API=23 JAVAC_PLATFORM=$ANDROID_SDK_ROOT/platforms/android-35/android.jar \
 自定义版本号或签名密钥用环境变量覆盖：
 
 ```shell
-DOUYIN_VERSION_NAME=26.12 DOUYIN_VERSION_CODE=1170 sh build.sh
+DOUYIN_VERSION_NAME=26.12.17 DOUYIN_VERSION_CODE=1170 sh build.sh
 ```
 
 ---

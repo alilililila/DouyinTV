@@ -1409,9 +1409,15 @@ public class VideoPage extends FrameLayout {
         t.replyViews.clear();
         LinearLayout col = Ui.column(c);
         if (t.loading) {
-            TextView loading = Ui.text(c, "正在加载回复…", 12f, 0x77FFFFFF, false);
-            loading.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
-            col.addView(loading, Ui.lp(-1, -2));
+            // 和评论首屏、创作者栏同一款加载标，不写「正在加载回复」文字
+            LinearLayout loadRow = Ui.row(c);
+            loadRow.setGravity(Gravity.CENTER_VERTICAL);
+            loadRow.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 6));
+            DouyinLoader loader = new DouyinLoader(c);
+            LinearLayout.LayoutParams llp = Ui.lpm(Ui.dp(c, 18), Ui.dp(c, 18));
+            llp.leftMargin = Ui.dp(c, 10);
+            loadRow.addView(loader, llp);
+            col.addView(loadRow, Ui.lp(-1, -2));
         }
         int count = Math.min(t.shown, t.replies.size());
         for (int i = 0; i < count; i++) {

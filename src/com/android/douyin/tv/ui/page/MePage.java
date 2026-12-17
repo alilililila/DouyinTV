@@ -893,8 +893,7 @@ public class MePage extends ShellPage {
             avatarUrl = works.get(0).authorAvatar;
         }
         String bio = !logged() ? "扫码登录查看作品、喜欢与收藏"
-                : profile == null || profile.signature == null || profile.signature.isEmpty()
-                ? "记录美好生活" : profile.signature;
+                : profile == null || profile.signature == null ? "" : profile.signature;
         UserProfile p = logged() ? profile : null;
         header.bind(name.isEmpty() ? (logged() ? "抖音账号" : "未登录") : name,
                 avatarUrl,
