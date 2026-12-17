@@ -467,12 +467,12 @@ public class MePage extends ShellPage {
                     tabLines[i].setVisibility(View.VISIBLE);
                 }
             } else if (touch) {
-                // 触摸版像抖音官方：选中白字 + 黄线，未选中灰字无线（整栏那条细白线是分隔线）
+                // 触摸版像抖音官方：选中白字 + 红线，未选中灰字无线（整栏那条细白线是分隔线）
                 tabLabels[i].setTextColor(active ? Ui.TEXT : Ui.TEXT_3);
                 tabLabels[i].setTypeface(Typeface.defaultFromStyle(
                         active ? Typeface.BOLD : Typeface.NORMAL));
                 if (tabLines[i] != null) {
-                    tabLines[i].setBackgroundColor(Ui.GOLD);
+                    tabLines[i].setBackgroundColor(Ui.VIDEO_ACCENT);
                     tabLines[i].setVisibility(active ? View.VISIBLE : View.INVISIBLE);
                 }
             } else {

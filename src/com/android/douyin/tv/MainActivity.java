@@ -144,6 +144,9 @@ public class MainActivity extends Activity implements FeedView.Host {
         if (hub != null) {
             hub.setStatusListener(this::lanStatusFields);
             hub.setRemoteListener(this::handleRemote);
+            hub.setSendListener(e -> runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) PlayerActivity.openShared(this, e);
+            }));
         }
         // 「我的」的预热挂在首屏成功之后（见 loadFeed），这里只负责把推荐流拉起来
         loadFeed();
@@ -922,7 +925,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         }
         FeedView f = selected == TAB_FOLLOW ? followFeed : (selected == TAB_FEED ? feed : null);
         if ("back".equals(key)) {
-            if (f != null && f.hasOpenComments()) f.backComments();
+            handleBack();
             return;
         }
         if (f != null) f.remote(key);
@@ -1331,6 +1334,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         if (hub != null) {
             hub.setStatusListener(null);
             hub.setRemoteListener(null);
+            hub.setSendListener(null);
         }
         handler.removeCallbacksAndMessages(null);
         for (int i = 0; i < pages.length; i++) {

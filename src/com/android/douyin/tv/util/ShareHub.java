@@ -37,6 +37,11 @@ public final class ShareHub {
         boolean handleRemote(String key);
     }
 
+    /** 手机投送链接：电视端收到后立即打开对应作品。 */
+    public interface SendListener {
+        void onSend(Store.ShareEntry entry);
+    }
+
     private static ShareHub instance;
     private final Store store;
     private volatile int port = 8899;
@@ -44,6 +49,7 @@ public final class ShareHub {
     private volatile SearchListener searchListener;
     private volatile StatusListener statusListener;
     private volatile RemoteListener remoteListener;
+    private volatile SendListener sendListener;
     private final ThreadPoolExecutor clients = new ThreadPoolExecutor(2, 2, 0,
             TimeUnit.SECONDS, new ArrayBlockingQueue<>(8));
 
@@ -71,6 +77,10 @@ public final class ShareHub {
 
     public void setRemoteListener(RemoteListener listener) {
         this.remoteListener = listener;
+    }
+
+    public void setSendListener(SendListener listener) {
+        this.sendListener = listener;
     }
 
     public int port() {
@@ -238,6 +248,8 @@ public final class ShareHub {
         e.fromName = from;
         e.time = System.currentTimeMillis();
         store.addShare(e);
+        SendListener sl = sendListener;
+        if (sl != null) sl.onSend(e);
         return jsonMsg(true, "已发送到电视，正在打开…");
     }
 

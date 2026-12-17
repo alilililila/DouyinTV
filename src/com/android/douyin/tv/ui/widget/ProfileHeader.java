@@ -82,8 +82,10 @@ public class ProfileHeader extends LinearLayout {
         info.setPadding(Ui.dp(c, 12), 0, 0, Ui.dp(c, 4));
         nameView = Ui.ellipsis(c, "", 20, 0xFFFFFFFF, 1);
         nameView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        Ui.shadowText(nameView);
         info.addView(nameView);
         idView = Ui.text(c, "", 12, 0xB3FFFFFF, false);
+        Ui.shadowText(idView);
         idView.setSingleLine(true);
         idView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         info.addView(idView, Ui.margin(-1, -2, 0, Ui.dp(c, 4), 0, 0));
