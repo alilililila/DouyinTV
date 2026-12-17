@@ -198,9 +198,9 @@ public class MePage extends ShellPage {
         sessionButton.setNextFocusLeftId(sessionButton.getId());
         sessionButton.setNextFocusRightId(sessionButton.getId());
         header.addIdRowEnd(sessionButton);
-        // 触摸版把封面顶到屏幕左右两边和顶边，电视版留在页面留白内
-        int outEdge = Ui.hasTouch(c) ? Ui.dp(c, 56) : 0;
-        int outTop = Ui.hasTouch(c) ? -Ui.dp(c, 26) : 0;
+        // 封面顶到屏幕左右两边和顶边，电视端与触摸端一致
+        int outEdge = Ui.dp(c, 56);
+        int outTop = -Ui.dp(c, 26);
         col.addView(header, Ui.margin(-1, -2, -outEdge, outTop, -outEdge, Ui.dp(c, 18)));
         paintProfile();
 

@@ -1737,7 +1737,7 @@ public class VideoPage extends FrameLayout {
             if (hasFocus) resetChromeTimeout();
         });
         controlButtons.add(button);
-        col.addView(button, Ui.margin(-2, -2, 0, Ui.dp(context, 5), 0, 0));
+        col.addView(button, Ui.margin(-2, -2, 0, Ui.dp(context, 7), 0, 0));
         return button;
     }
 

@@ -407,8 +407,8 @@ public class MainActivity extends Activity implements FeedView.Host {
     private void updateDockAppearance(boolean animateVisibility) {
         if (dockHost == null) return;
         boolean streamTab = isStreamTab(selected);
-        // 触摸版「我的」页封面铺到屏幕顶端，顶部菜单透明叠在背景图上
-        boolean clearTop = streamTab || (selected == TAB_ME && Ui.hasTouch(this));
+        // 「我的」页封面铺到屏幕顶端，顶部菜单透明叠在背景图上
+        boolean clearTop = streamTab || selected == TAB_ME;
         applyDockLayout();
         if (root != null && root.getChildCount() > 0 && root.getChildAt(root.getChildCount() - 1) != dockHost) {
             dockHost.bringToFront();
