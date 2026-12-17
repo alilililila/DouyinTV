@@ -70,18 +70,6 @@ public class InlinePlayer extends FrameLayout {
         return true;
     }
 
-    /** 顶部菜单保留时，返回钮下移，避免被顶栏盖住。 */
-    public void setBackTopDp(int topDp) {
-        if (back == null) return;
-        android.view.ViewGroup.LayoutParams lp = back.getLayoutParams();
-        if (lp instanceof FrameLayout.LayoutParams
-                && ((FrameLayout.LayoutParams) lp).topMargin != Ui.dp(getContext(), topDp)) {
-            FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) lp;
-            flp.topMargin = Ui.dp(getContext(), topDp);
-            back.setLayoutParams(flp);
-        }
-    }
-
     public void setListener(Listener l) {
         listener = l;
     }

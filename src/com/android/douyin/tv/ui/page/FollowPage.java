@@ -57,6 +57,7 @@ public class FollowPage extends ShellPage {
     private TextView liveHint, authorsHint, feedHint, loginBtn;
     private HorizontalScrollView liveScroll, authorsScroll;
     private CardGrid videoGrid;
+    private DouyinLoader pageLoader;
     private int session = Integer.MIN_VALUE;
     private int generation;
     private boolean loadedOnce;
@@ -165,6 +166,7 @@ public class FollowPage extends ShellPage {
         liveRow = authorsRow = null;
         liveScroll = authorsScroll = null;
         videoGrid = null;
+        pageLoader = null;
         Context ctx = c;
         LinearLayout card = Ui.column(c);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -188,7 +190,7 @@ public class FollowPage extends ShellPage {
         LinearLayout lh = Ui.row(c);
         lh.setGravity(Gravity.CENTER_VERTICAL);
         lh.addView(Ui.bold(c, "正在直播", 17, Ui.TEXT));
-        liveHint = Ui.text(c, "检测中…", 12.5f, Ui.TEXT_3, false);
+        liveHint = Ui.text(c, "", 12.5f, Ui.TEXT_3, false);
         lh.addView(liveHint, Ui.lp(0, -2, 1f));
         TextView refresh = Ui.action(c, "刷新", IconView.REFRESH, false);
         refresh.setOnClickListener(v -> loadAll());
@@ -234,10 +236,16 @@ public class FollowPage extends ShellPage {
             if (idx < 0 || idx >= videos.size()) return;
             if (getContext() instanceof MainActivity) {
                 MainActivity m = (MainActivity) getContext();
-                m.playInlineFromFollow(new ArrayList<>(videos), idx, new FollowPager(), card.view);
+                m.playInline(new ArrayList<>(videos), idx, new FollowPager(), card.view);
             }
         });
         col.addView(videoGrid, Ui.lp(-1, -2));
+
+        pageLoader = new DouyinLoader(c);
+        LinearLayout.LayoutParams llp = Ui.lpm(Ui.dp(c, 34), Ui.dp(c, 34));
+        llp.gravity = Gravity.CENTER_HORIZONTAL;
+        llp.topMargin = Ui.dp(c, 32);
+        col.addView(pageLoader, llp);
     }
 
     private HorizontalScrollView hScroll(Context c) {
@@ -256,9 +264,7 @@ public class FollowPage extends ShellPage {
         final int gen = ++generation;
         final int sess = session;
         loadedOnce = true;
-        if (liveHint != null) liveHint.setText("检测中…");
-        if (authorsHint != null) authorsHint.setText("加载中…");
-        if (feedHint != null) feedHint.setText("正在加载关注视频…");
+        if (pageLoader != null) pageLoader.setVisibility(VISIBLE);
         Async.run(() -> {
             List<LiveRoom> lives = new ArrayList<>();
             List<Friend> people = new ArrayList<>();
@@ -276,6 +282,7 @@ public class FollowPage extends ShellPage {
             renderLive(res == null ? null : res.lives);
             renderAuthors(res == null ? null : res.authors);
             renderVideos(res == null ? null : res.videos);
+            if (pageLoader != null) pageLoader.setVisibility(GONE);
         });
     }
 
@@ -660,7 +667,7 @@ public class FollowPage extends ShellPage {
             int idx = (Integer) card.payload;
             if (idx < 0 || idx >= creatorPosts.size()) return;
             MainActivity m = (MainActivity) getContext();
-            m.playInlineFromFollow(new ArrayList<>(creatorPosts), idx, null, card.view);
+            m.playInline(new ArrayList<>(creatorPosts), idx, null, card.view);
             closeCreatorPanelNow();
         });
         creatorGrid.setOnNearEnd(this::loadMoreCreator);

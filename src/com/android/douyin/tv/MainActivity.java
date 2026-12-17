@@ -194,12 +194,12 @@ public class MainActivity extends Activity implements FeedView.Host {
      * 左上角返回回到原来的页面和位置（不重建 Activity，也就没有横竖屏切换的割裂感）。
      */
     public void playInline(List<Aweme> items, int index) {
-        playInline(items, index, null, null, false);
+        playInline(items, index, null, null);
     }
 
     /** 同上，pager 非空时（搜索结果这类）快到头会自己补下一页。 */
     public void playInline(List<Aweme> items, int index, com.android.douyin.tv.ui.InlinePlayer.Pager pager) {
-        playInline(items, index, pager, null, false);
+        playInline(items, index, pager, null);
     }
 
     /**
@@ -208,32 +208,13 @@ public class MainActivity extends Activity implements FeedView.Host {
      */
     public void playInline(List<Aweme> items, int index,
                            com.android.douyin.tv.ui.InlinePlayer.Pager pager, View src) {
-        playInline(items, index, pager, src, false);
-    }
-
-    /** 关注页视频：播的时候保留顶部菜单栏，切 tab 时再关掉这层。 */
-    public void playInlineFromFollow(List<Aweme> items, int index,
-                                     com.android.douyin.tv.ui.InlinePlayer.Pager pager, View src) {
-        playInline(items, index, pager, src, true);
-    }
-
-    private void playInline(List<Aweme> items, int index,
-                            com.android.douyin.tv.ui.InlinePlayer.Pager pager, View src, boolean keepDock) {
         if (items == null || items.isEmpty()) return;
         ensureInlinePlayer();
         if (feed != null && !isInlinePlaying()) feed.stop();
         inlinePlayer.setPager(pager);
-        inlinePlayer.setBackTopDp(keepDock ? TOP_BAR_H + 12 : 12);
         inlinePlayer.expandFrom(src);
         inlinePlayer.play(items, index);
-        if (dockHost != null) {
-            if (keepDock) {
-                dockHost.setVisibility(View.VISIBLE);
-                dockHost.bringToFront();
-            } else {
-                dockHost.setVisibility(View.GONE);
-            }
-        }
+        if (dockHost != null) dockHost.setVisibility(View.GONE);
     }
 
     /** 手机发来的投屏视频：和「历史」一样走页内播放层，侧栏/返回键都复用同一套逻辑。 */
@@ -278,7 +259,7 @@ public class MainActivity extends Activity implements FeedView.Host {
                 return;
             }
             if (a.desc != null && !a.desc.isEmpty()) App.get().store().renameShare(a.id, a.desc);
-            playInline(Collections.singletonList(a), 0, null, null, false);
+            playInline(Collections.singletonList(a), 0, null, null);
         });
     }
 
@@ -296,7 +277,6 @@ public class MainActivity extends Activity implements FeedView.Host {
         inlinePlayer = new com.android.douyin.tv.ui.InlinePlayer(this, this);
         inlinePlayer.setListener(() -> {
             if (dockHost != null) dockHost.setVisibility(View.VISIBLE);
-            inlinePlayer.setBackTopDp(12);
             updateDockAppearance(false);
             if (selected == TAB_FEED && feed != null && !feed.items().isEmpty()) feed.play();
             // 不调 pages[selected].onShow()：刚才是同一个页面，数据没变，没必要再拉一次资料
