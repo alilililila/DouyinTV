@@ -774,15 +774,50 @@ public final class DouyinApi {
         return list;
     }
 
-    public UserProfile profile(String secUid) throws IOException {
-        Map<String, String> p = base();
-        p.put("sec_user_id", secUid);
-        p.put("publish_video_strategy_type", "2");
-        p.put("personal_center_strategy", "1");
-        p.put("msToken", cookies.get("msToken"));
-        JSONObject o = json(getJson(HOST, "/aweme/v1/web/user/profile/other/", p, HOST + "/user/" + secUid, false));
-        if (o == null) return null;
-        return UserProfile.from(o.optJSONObject("user"));
+    /** 一次网络尝试：返回 null 视为没拿到，交给 retry 再试。 */
+    private interface Attempt<T> { T run() throws Exception; }
+
+    /** 重试退避：第 n 次重试前等 320*n 毫秒，被中断返回 false。 */
+    private static boolean backoff(int attempt) {
+        if (attempt <= 0) return true;
+        try {
+            Thread.sleep(320L * attempt);
+            return true;
+        } catch (InterruptedException ie) {
+            return false;
+        }
+    }
+
+    /** 拿不到就重试（最多 3 次，和二级评论同一套节奏），始终没拿到返回 null。 */
+    private static <T> T retry(Attempt<T> task) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (!backoff(attempt)) break;
+            try {
+                T v = task.run();
+                if (v != null) return v;
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    public UserProfile profile(String secUid) {
+        try {
+            Map<String, String> p = base();
+            p.put("sec_user_id", secUid);
+            p.put("publish_video_strategy_type", "2");
+            p.put("personal_center_strategy", "1");
+            p.put("msToken", cookies.get("msToken"));
+            String referer = HOST + "/user/" + secUid;
+            return retry(() -> {
+                JSONObject o = json(getJson(HOST, "/aweme/v1/web/user/profile/other/", p, referer, false));
+                UserProfile up = o == null ? null : UserProfile.from(o.optJSONObject("user"));
+                return up == null || (up.nickname.isEmpty() && up.avatar.isEmpty() && up.secUid.isEmpty())
+                        ? null : up;
+            });
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     public AwemePage postPage(String secUid, long maxCursor) throws IOException {
@@ -991,32 +1026,24 @@ public final class DouyinApi {
             String ms = cookies.get("msToken");
             if (ms != null && !ms.isEmpty()) p.put("msToken", ms);
             String referer = HOST + "/video/" + awemeId;
-            for (int attempt = 0; attempt < 3; attempt++) {
-                if (attempt > 0) {
-                    try {
-                        Thread.sleep(320L * attempt);
-                    } catch (InterruptedException ie) {
-                        break;
-                    }
+            JSONObject o = retry(() -> {
+                JSONObject r = json(getJson(HOST, "/aweme/v1/web/comment/list/reply/", p, referer, false));
+                JSONArray arr = r == null ? null : r.optJSONArray("comments");
+                return arr != null && arr.length() > 0 ? r : null;
+            });
+            if (o == null) return page;
+            JSONArray arr = o.optJSONArray("comments");
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    com.android.douyin.tv.model.CommentItem item =
+                            parseComment(arr.optJSONObject(i), authorUid, authorSecUid);
+                    if (item != null) page.items.add(item);
                 }
-                page.items.clear();
-                page.hasMore = false;
-                JSONObject o = json(getJson(HOST, "/aweme/v1/web/comment/list/reply/", p, referer, false));
-                if (o == null) continue;
-                JSONArray arr = o.optJSONArray("comments");
-                if (arr != null) {
-                    for (int i = 0; i < arr.length(); i++) {
-                        com.android.douyin.tv.model.CommentItem item =
-                                parseComment(arr.optJSONObject(i), authorUid, authorSecUid);
-                        if (item != null) page.items.add(item);
-                    }
-                }
-                if (!page.items.isEmpty()) {
-                    long next = o.optLong("cursor", 0L);
-                    page.cursor = next > cursor ? next : cursor + 5;
-                    page.hasMore = o.optBoolean("has_more", false) || o.optInt("has_more", 0) == 1;
-                    break;
-                }
+            }
+            if (!page.items.isEmpty()) {
+                long next = o.optLong("cursor", 0L);
+                page.cursor = next > cursor ? next : cursor + 5;
+                page.hasMore = o.optBoolean("has_more", false) || o.optInt("has_more", 0) == 1;
             }
         } catch (Exception ignored) {
         }
@@ -2178,14 +2205,17 @@ public final class DouyinApi {
             } catch (Exception ignored) {
             }
             boolean sawNotLogged = false;
-            for (int attempt = 0; attempt < 2; attempt++) {
-                if (attempt == 1) {
+            for (int attempt = 0; attempt < 3; attempt++) {
+                boolean authed = false;
+                if (attempt > 0) {
+                    if (!backoff(attempt)) break;
                     try {
                         bootstrap(true);
                     } catch (Exception ignored) {
                     }
+                    authed = ticketGuard.hasTicket();
                 }
-                JSONObject o = querySelfProfile(attempt == 1 && ticketGuard.hasTicket());
+                JSONObject o = querySelfProfile(authed);
                 if (o == null) continue;
                 int sc = o.optInt("status_code", 0);
                 if (sc == 8 || o.optString("status_msg", "").contains("未登录")) {

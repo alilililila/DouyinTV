@@ -2,6 +2,7 @@ package com.android.douyin.tv.ui.widget;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -18,8 +19,8 @@ import com.android.douyin.tv.util.Images;
  * 「我的」页和视频页创作者侧栏共用同一套排布，改一处两边同步。
  */
 public class ProfileHeader extends LinearLayout {
-    private static final int AVATAR_DP = 94;
-    private static final int COVER_H_DP = 208;
+    private static final int AVATAR_DP = 88;
+    private static final int COVER_H_DP = 158;
     private static final int SHEET_BG = 0xFF121213;
 
     private final FrameLayout coverBox;
@@ -46,12 +47,14 @@ public class ProfileHeader extends LinearLayout {
         coverView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         coverBox.addView(coverView, new FrameLayout.LayoutParams(-1, coverH));
         View scrim = new View(c);
-        scrim.setBackground(Ui.scrimBottom(c));
+        // 只在底部压一点淡黑，保证白字看得清，又不遮住背景图
+        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0x80000000, 0x26000000, 0x00000000}));
         coverBox.addView(scrim, new FrameLayout.LayoutParams(-1, coverH));
 
         LinearLayout idRow = Ui.row(c);
         idRow.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.padding(idRow, 18, 0, 18, 16);
+        Ui.padding(idRow, 18, 0, 18, 12);
 
         int av = Ui.dp(c, AVATAR_DP);
         FrameLayout avatarBox = new FrameLayout(c);
@@ -66,7 +69,7 @@ public class ProfileHeader extends LinearLayout {
         int stroke = Ui.dp(c, 3);
         innerLp.setMargins(stroke, stroke, stroke, stroke);
         ring.addView(inner, innerLp);
-        initialView = Ui.bold(c, "抖", 34, 0xFFFFFFFF);
+        initialView = Ui.bold(c, "抖", 30, 0xFFFFFFFF);
         initialView.setGravity(Gravity.CENTER);
         inner.addView(initialView, new FrameLayout.LayoutParams(-1, -1));
         avatarView = new ImageView(c);
@@ -76,11 +79,11 @@ public class ProfileHeader extends LinearLayout {
         idRow.addView(avatarBox, new LinearLayout.LayoutParams(av, av));
 
         LinearLayout info = Ui.column(c);
-        info.setPadding(Ui.dp(c, 14), 0, 0, Ui.dp(c, 6));
-        nameView = Ui.ellipsis(c, "", 26, 0xFFFFFFFF, 1);
+        info.setPadding(Ui.dp(c, 12), 0, 0, Ui.dp(c, 4));
+        nameView = Ui.ellipsis(c, "", 21, 0xFFFFFFFF, 1);
         nameView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         info.addView(nameView);
-        idView = Ui.text(c, "", 13, 0xB3FFFFFF, false);
+        idView = Ui.text(c, "", 12, 0xB3FFFFFF, false);
         idView.setSingleLine(true);
         idView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         info.addView(idView, Ui.margin(-1, -2, 0, Ui.dp(c, 4), 0, 0));
@@ -91,7 +94,7 @@ public class ProfileHeader extends LinearLayout {
         RoundFrame sheet = new RoundFrame(c, 16f);
         sheet.setBackgroundColor(SHEET_BG);
         LinearLayout body = Ui.column(c);
-        Ui.padding(body, 18, 16, 18, 16);
+        Ui.padding(body, 16, 14, 16, 14);
 
         // 统计行：数字大号粗体 + 灰色小标签，顺序和官方一致（获赞 / 关注 / 粉丝）
         LinearLayout statsRow = Ui.row(c);
@@ -100,24 +103,24 @@ public class ProfileHeader extends LinearLayout {
         for (int i = 0; i < labels.length; i++) {
             LinearLayout pair = Ui.row(c);
             pair.setGravity(Gravity.CENTER_VERTICAL);
-            TextView num = Ui.bold(c, "—", 20, 0xFFFFFFFF);
+            TextView num = Ui.bold(c, "—", 17, 0xFFFFFFFF);
             statNums[i] = num;
             pair.addView(num);
-            TextView lab = Ui.text(c, labels[i], 13.5f, 0x8CFFFFFF, false);
-            pair.addView(lab, Ui.margin(-2, -2, Ui.dp(c, 5), 0, 0, 0));
-            statsRow.addView(pair, Ui.margin(-2, -2, 0, 0, Ui.dp(c, 22), 0));
+            TextView lab = Ui.text(c, labels[i], 12.5f, 0x8CFFFFFF, false);
+            pair.addView(lab, Ui.margin(-2, -2, Ui.dp(c, 4), 0, 0, 0));
+            statsRow.addView(pair, Ui.margin(-2, -2, 0, 0, Ui.dp(c, 18), 0));
         }
         body.addView(statsRow);
 
-        bioView = Ui.text(c, "", 14.5f, 0xE6FFFFFF, false);
-        bioView.setLineSpacing(Ui.dp(c, 4), 1f);
+        bioView = Ui.text(c, "", 13.5f, 0xE6FFFFFF, false);
+        bioView.setLineSpacing(Ui.dp(c, 3.5f), 1f);
         bioView.setMaxLines(3);
         bioView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        body.addView(bioView, Ui.margin(-1, -2, 0, Ui.dp(c, 12), 0, 0));
+        body.addView(bioView, Ui.margin(-1, -2, 0, Ui.dp(c, 10), 0, 0));
 
         tagRow = Ui.row(c);
         tagRow.setGravity(Gravity.CENTER_VERTICAL);
-        body.addView(tagRow, Ui.margin(-1, -2, 0, Ui.dp(c, 12), 0, 0));
+        body.addView(tagRow, Ui.margin(-1, -2, 0, Ui.dp(c, 10), 0, 0));
         sheet.addView(body, new LayoutParams(-1, -2));
         addView(sheet, new LayoutParams(-1, -2));
     }
@@ -172,9 +175,9 @@ public class ProfileHeader extends LinearLayout {
 
     private void addTag(Context c, String text, String prefix) {
         if (text == null || text.isEmpty()) return;
-        TextView tv = Ui.text(c, prefix + text, 12, 0xB3FFFFFF, false);
+        TextView tv = Ui.text(c, prefix + text, 11.5f, 0xB3FFFFFF, false);
         tv.setBackground(Ui.round(c, 0x1AFFFFFF, 5));
-        tv.setPadding(Ui.dp(c, 8), Ui.dp(c, 4), Ui.dp(c, 8), Ui.dp(c, 4));
+        tv.setPadding(Ui.dp(c, 7), Ui.dp(c, 3), Ui.dp(c, 7), Ui.dp(c, 3));
         tv.setSingleLine(true);
         tagRow.addView(tv, Ui.margin(-2, -2, 0, 0, Ui.dp(c, 8), 0));
     }
