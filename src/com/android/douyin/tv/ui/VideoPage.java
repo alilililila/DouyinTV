@@ -1217,12 +1217,18 @@ public class VideoPage extends FrameLayout {
             Ui.padding(row, 22, 8, 18, 8);
             row.setBackground(Ui.round(c, playing ? 0x1AFFFFFF : 0x00000000, 10));
 
-            // 第一行只放集数，标题从第二行开始，整体最多三行
+            // 第一行只放集数，标题从第二行开始整体最多三行；标题文字比集数稍灰一点
             String title = ep == null || ep.desc == null ? "" : ep.desc.trim();
-            String line = title.isEmpty() ? "第" + (i + 1) + "集" : "第" + (i + 1) + "集\n" + title;
-            TextView tv = Ui.text(c, line, 13f, playing ? 0xFFFFFFFF : 0xD9FFFFFF, false);
-            tv.setMaxLines(3);
-            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout texts = Ui.column(c);
+            TextView num = Ui.text(c, "第" + (i + 1) + "集", 13f, playing ? 0xFFFFFFFF : 0xD9FFFFFF, false);
+            num.setMaxLines(1);
+            texts.addView(num, Ui.lp(-1, -2));
+            if (!title.isEmpty()) {
+                TextView tv = Ui.text(c, title, 13f, 0xCCFFFFFF, false);
+                tv.setMaxLines(2);
+                tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                texts.addView(tv, Ui.lp(-1, -2));
+            }
 
             // 最左边是这一集的封面小图：比例直接由卡片常量 CARD_W:CARD_H 算出来，和视频卡片完全一致
             int coverW = Ui.dp(c, 56);
@@ -1243,7 +1249,7 @@ public class VideoPage extends FrameLayout {
             LinearLayout.LayoutParams clp = Ui.lp(coverW, coverH);
             clp.rightMargin = Ui.dp(c, 10);
             row.addView(thumb, clp);
-            row.addView(tv, Ui.lp(0, -2, 1f));
+            row.addView(texts, Ui.lp(0, -2, 1f));
             // 行的最小高度按封面算，避免封面比文字高时把行撑破
             row.setMinimumHeight(coverH + Ui.dp(c, 16));
 

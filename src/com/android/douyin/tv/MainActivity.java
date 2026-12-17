@@ -18,10 +18,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.android.douyin.tv.model.Aweme;
+import com.android.douyin.tv.model.LiveRoom;
 import com.android.douyin.tv.net.DouyinApi;
 import com.android.douyin.tv.ui.FeedView;
 import com.android.douyin.tv.ui.IconView;
 import com.android.douyin.tv.ui.Ui;
+import com.android.douyin.tv.ui.page.FollowPage;
 import com.android.douyin.tv.ui.page.LivePage;
 import com.android.douyin.tv.ui.page.MePage;
 import com.android.douyin.tv.ui.page.SearchPage;
@@ -46,7 +48,7 @@ public class MainActivity extends Activity implements FeedView.Host {
     private static final int TAB_LIVE = 0, TAB_FOLLOW = 1, TAB_FEED = 2, TAB_SEARCH = 3, TAB_ME = 4;
     /** 视频流 tab：铺满全屏、顶栏透明、右栏可用，焦点也直接给播放器。 */
     private static boolean isStreamTab(int index) {
-        return index == TAB_FEED || index == TAB_FOLLOW || index == TAB_LIVE;
+        return index == TAB_FEED || index == TAB_LIVE;
     }
 
     private FrameLayout root;
@@ -55,12 +57,6 @@ public class MainActivity extends Activity implements FeedView.Host {
     private TextView loadingText;
     private TextView retryBtn;
     private FeedView feed;
-    /** 关注流单独一个实例：和自己的列表、播放器状态，不跟推荐流互相清空。 */
-    private FeedView followFeed;
-    private boolean followLoading;
-    private int followRequestVersion;
-    private int followNoGrowthRetries;
-    private String lastFollowError = "";
     private FrameLayout dockHost;
     private View dockDivider;
     private LinearLayout dockPillGroup;
@@ -96,8 +92,6 @@ public class MainActivity extends Activity implements FeedView.Host {
             dockOpen = false;
             if (selected == TAB_FEED && feed != null) {
                 feed.dismissChromeIfOpen(false);
-            } else if (selected == TAB_FOLLOW && followFeed != null) {
-                followFeed.dismissChromeIfOpen(false);
             } else if (selected == TAB_LIVE && pages[TAB_LIVE] instanceof LivePage) {
                 ((LivePage) pages[TAB_LIVE]).dismissInfoIfOpen(false);
             }
@@ -107,8 +101,6 @@ public class MainActivity extends Activity implements FeedView.Host {
             if (selected == TAB_FEED) {
                 if (retryBtn != null && retryBtn.isShown()) retryBtn.requestFocus();
                 else if (feed != null) feed.requestFocus();
-            } else if (selected == TAB_FOLLOW) {
-                if (followFeed != null) followFeed.requestFocus();
             } else if (pages[TAB_LIVE] != null) {
                 pages[TAB_LIVE].requestFocus();
             }
@@ -220,7 +212,6 @@ public class MainActivity extends Activity implements FeedView.Host {
         if (items == null || items.isEmpty()) return;
         ensureInlinePlayer();
         if (feed != null && !isInlinePlaying()) feed.stop();
-        if (followFeed != null && !isInlinePlaying()) followFeed.stop();
         inlinePlayer.setPager(pager);
         inlinePlayer.expandFrom(src);
         inlinePlayer.play(items, index);
@@ -243,7 +234,6 @@ public class MainActivity extends Activity implements FeedView.Host {
             if (dockHost != null) dockHost.setVisibility(View.VISIBLE);
             updateDockAppearance(false);
             if (selected == TAB_FEED && feed != null && !feed.items().isEmpty()) feed.play();
-            else if (selected == TAB_FOLLOW && followFeed != null && !followFeed.items().isEmpty()) followFeed.play();
             // 不调 pages[selected].onShow()：刚才是同一个页面，数据没变，没必要再拉一次资料
         });
         root.addView(inlinePlayer, match());
@@ -466,7 +456,7 @@ public class MainActivity extends Activity implements FeedView.Host {
     }
 
     private void setStreamFocusBlocked(boolean blocked) {
-        FeedView[] streams = {feed, followFeed};
+        FeedView[] streams = {feed};
         for (FeedView f : streams) {
             if (f == null) continue;
             f.setFocusable(!blocked);
@@ -520,19 +510,16 @@ public class MainActivity extends Activity implements FeedView.Host {
         switchingTab = true;
         touchChromeHidden = false;
         try {
-            if (index != selected || (index != TAB_FEED && index != TAB_FOLLOW && pages[index] == null)) {
+            if (index != selected || (index != TAB_FEED && pages[index] == null)) {
                 selected = index;
                 streamChromeVisible = false;
                 if (index == TAB_FEED) showFeed();
-                else if (index == TAB_FOLLOW) showFollow();
                 else showPage(index);
                 // 游客可以随便逛：未登录不拦「我的」和「关注」，登录入口在页面里
             }
             dockOpen = !enterContent;
             if (index == TAB_FEED && !feed.items().isEmpty()) {
                 feed.showChrome(enterContent);
-            } else if (index == TAB_FOLLOW && followFeed != null) {
-                followFeed.showChrome(enterContent);
             } else if (index == TAB_LIVE && pages[TAB_LIVE] instanceof LivePage) {
                 ((LivePage) pages[TAB_LIVE]).showInfo(enterContent);
             }
@@ -542,8 +529,6 @@ public class MainActivity extends Activity implements FeedView.Host {
                 if (index == TAB_FEED) {
                     if (retryBtn.isShown()) retryBtn.requestFocus();
                     else feed.requestFocus();
-                } else if (index == TAB_FOLLOW) {
-                    if (followFeed != null) followFeed.requestFocus();
                 } else {
                     final ShellPage page = pages[index];
                     if (page != null) page.post(() -> {
@@ -578,72 +563,20 @@ public class MainActivity extends Activity implements FeedView.Host {
                 pages[i].setVisibility(View.GONE);
             }
         }
-        if (followFeed != null) {
-            followFeed.stop();
-            followFeed.setVisibility(View.GONE);
-        }
         feed.setVisibility(View.VISIBLE);
         loadingLayer.setVisibility(feed.items().isEmpty() ? View.VISIBLE : View.GONE);
         if (!feed.items().isEmpty()) feed.play();
     }
 
-    /** 关注流：第一次进来才建实例，列表为空才拉一次，之后来回切都复用，不预载。 */
-    private void showFollow() {
-        streamChromeVisible = false;
-        final FeedView f = followFeed();
-        feed.stop();
-        feed.setVisibility(View.GONE);
-        loadingLayer.setVisibility(View.GONE);
-        pageHost.setVisibility(View.GONE);
-        for (int i = 0; i < pages.length; i++) {
-            if (pages[i] != null) {
-                pages[i].onHide();
-                pages[i].setVisibility(View.GONE);
-            }
-        }
-        f.setVisibility(View.VISIBLE);
-        if (dockHost != null) dockHost.bringToFront();
-        if (!App.get().api().loggedIn()) {
-            f.clearItems();
-            f.flash("登录后才能看到关注的人");
-            // 关注没有内容可看，和点赞一样直接把登录页叫出来
-            handler.post(this::openLogin);
-            return;
-        }
-        if (f.items().isEmpty()) {
-            loadFollow(true);
-        } else {
-            f.play();
-        }
-    }
-
-    private FeedView followFeed() {
-        if (followFeed != null) return followFeed;
-        followFeed = new FeedView(this);
-        // 关注流不该按「看过」去重：一共就这些人，去重几次就空了。
-        // 预载和推荐流一样（首帧出来后延迟预载下一条），不再单独关掉。
-        followFeed.setFilterSeenFromStore(false);
-        followFeed.setHost(this);
-        followFeed.setFullscreen(true);
-        followFeed.setVisibility(View.GONE);
-        root.addView(followFeed, match());
-        if (dockHost != null) dockHost.bringToFront();
-        return followFeed;
-    }
-
-    /** 当前正在播的流（推荐 / 关注）；直播和页面型 tab 没有 FeedView。 */
+    /** 当前正在播的流（只有推荐流；关注页是页面型，点视频走页内播放）。 */
     private FeedView curFeed() {
-        return selected == TAB_FOLLOW ? followFeed : feed;
+        return feed;
     }
 
     private void showPage(int index) {
         streamChromeVisible = false;
         feed.stop();
         feed.setVisibility(View.GONE);
-        if (followFeed != null) {
-            followFeed.stop();
-            followFeed.setVisibility(View.GONE);
-        }
         loadingLayer.setVisibility(View.GONE);
         pageHost.setVisibility(View.VISIBLE);
         ShellPage page = pageFor(index);
@@ -697,6 +630,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         ShellHost host = shellHost();
         switch (index) {
             case TAB_LIVE: pages[index] = new LivePage(this, host); break;
+            case TAB_FOLLOW: pages[index] = new FollowPage(this, host); break;
             case TAB_SEARCH: pages[index] = new SearchPage(this, host); break;
             case TAB_ME: pages[index] = new MePage(this, host); break;
             default: return null;
@@ -848,50 +782,11 @@ public class MainActivity extends Activity implements FeedView.Host {
         });
     }
 
-    /**
-     * 关注流：只在进「关注」或播到末尾时拉一次，不做预载、不作补量循环，
-     * 一个关注列表本来就不长，多打几次只会白白招风控。
-     */
-    private void loadFollow(final boolean firstPage) {
-        if (followLoading || isFinishing() || isDestroyed()) return;
-        final DouyinApi api = App.get().api();
-        if (!api.loggedIn()) return;
-        final FeedView f = followFeed();
-        followLoading = true;
-        final int request = ++followRequestVersion;
-        final int session = api.loginSessionVersion();
-        Async.run(() -> api.followFeed(20), (list, error) -> {
-            if (request != followRequestVersion) return;
-            if (isFinishing() || isDestroyed()) return;
-            followLoading = false;
-            lastFollowError = error == null
-                    ? ((list == null || list.isEmpty()) ? "接口返回空数据" : "")
-                    : error.getClass().getSimpleName();
-            if (session != api.loginSessionVersion()) return;
-            if (error != null || list == null || list.isEmpty()) {
-                if (f.items().isEmpty()) {
-                    String dbg = api.lastFollowDebug;
-                    if (dbg != null && dbg.length() > 90) dbg = dbg.substring(0, 90) + "…";
-                    f.flash(firstPage
-                            ? ("关注拉不到" + (dbg == null || dbg.isEmpty() ? "（接口没返回内容）" : "：" + dbg))
-                            : "没有更多了");
-                    Diag.w("follow", "load failed " + lastFollowError);
-                }
-                return;
-            }
-            f.addItems(list);
-            if (selected == TAB_FOLLOW && !f.items().isEmpty()) {
-                f.play();
-                if (!dockOpen && !isUnder(dockHost, getCurrentFocus())) f.requestFocus();
-            }
-        });
-    }
-
     /** 手机页顶部状态：{账号, 标题, 副标题, 当前 tab, 是否在播}；读的都是现有字段，不发请求。 */
     private String[] lanStatusFields() {
         try {
             String account = App.get().store().lastAccountName();
-            FeedView f = selected == TAB_FOLLOW ? followFeed : (selected == TAB_FEED ? feed : null);
+            FeedView f = selected == TAB_FEED ? feed : null;
             Aweme cur = f == null ? null : f.current();
             String title = "";
             String sub;
@@ -923,7 +818,7 @@ public class MainActivity extends Activity implements FeedView.Host {
             if (i >= 0 && i < TAB_NAMES.length) selectTab(i, true);
             return;
         }
-        FeedView f = selected == TAB_FOLLOW ? followFeed : (selected == TAB_FEED ? feed : null);
+        FeedView f = selected == TAB_FEED ? feed : null;
         if ("back".equals(key)) {
             handleBack();
             return;
@@ -977,13 +872,18 @@ public class MainActivity extends Activity implements FeedView.Host {
                 PlayerActivity.openShared(MainActivity.this, e);
             }
 
+            @Override public void openLive(LiveRoom room) {
+                ShellPage p = pageFor(TAB_LIVE);
+                if (p instanceof LivePage) ((LivePage) p).openRoom(room);
+                selectTab(TAB_LIVE, true);
+            }
+
             @Override public void playRecent(int index) {
                 PlayerActivity.openRecent(MainActivity.this, index);
             }
 
             @Override public void refreshDanmakuSettings() {
                 feed.refreshDanmakuSettings();
-                if (followFeed != null) followFeed.refreshDanmakuSettings();
                 if (pages[TAB_LIVE] instanceof LivePage) {
                     ((LivePage) pages[TAB_LIVE]).refreshDanmakuSettings();
                 }
@@ -991,12 +891,10 @@ public class MainActivity extends Activity implements FeedView.Host {
 
             @Override public void refreshPlaybackSettings() {
                 feed.refreshPlaybackSettings();
-                if (followFeed != null) followFeed.refreshPlaybackSettings();
             }
 
             @Override public void applyQualitySetting() {
                 feed.applyQualitySetting();
-                if (followFeed != null) followFeed.applyQualitySetting();
             }
 
             @Override public void refreshFeedSources() {
@@ -1051,8 +949,7 @@ public class MainActivity extends Activity implements FeedView.Host {
     public void onNearEnd() {
         // 页内播放是独立的一串作品，不要顺手往推荐流里补数据
         if (isInlinePlaying()) return;
-        if (selected == TAB_FOLLOW) loadFollow(false);
-        else loadFeed();
+        loadFeed();
     }
 
     @Override
@@ -1062,13 +959,13 @@ public class MainActivity extends Activity implements FeedView.Host {
 
     @Override
     public void onRefreshFeedSources() {
-        // 开关一变，两个流的构成就不同了：清空重拉，别让旧列表里的图文残留
+        // 开关一变，流的构成就不同了：清空重拉，别让旧列表里的图文残留
         feed.clearItems();
         feedRequestVersion++;
-        followRequestVersion++;
-        if (followFeed != null) followFeed.clearItems();
         loadFeed();
-        if (selected == TAB_FOLLOW) loadFollow(true);
+        if (pages[TAB_FOLLOW] instanceof FollowPage) {
+            ((FollowPage) pages[TAB_FOLLOW]).onRefreshFeedSources();
+        }
     }
 
     @Override
@@ -1127,8 +1024,6 @@ public class MainActivity extends Activity implements FeedView.Host {
         dockOpen = true;
         if (selected == TAB_FEED && feed != null && !feed.items().isEmpty()) {
             feed.showChrome(false);
-        } else if (selected == TAB_FOLLOW && followFeed != null && !followFeed.items().isEmpty()) {
-            followFeed.showChrome(false);
         } else if (selected == TAB_LIVE && pages[TAB_LIVE] instanceof LivePage) {
             ((LivePage) pages[TAB_LIVE]).showInfo(false);
         }
@@ -1221,7 +1116,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         View focus = getCurrentFocus();
         boolean inBar = dockOpen || (focus != null && isUnder(dockHost, focus));
         if (!inBar) {
-            if (selected != TAB_FEED && selected != TAB_FOLLOW && selected != TAB_LIVE
+            if (selected != TAB_FEED && selected != TAB_LIVE
                     && pages[selected] != null) {
                 pages[selected].onBack();
             }
@@ -1267,13 +1162,7 @@ public class MainActivity extends Activity implements FeedView.Host {
                 loadFeed();
             }
             if (selected == TAB_FEED) feed.requestFocus();
-            else if (selected == TAB_FOLLOW) {
-                if (followFeed != null) {
-                    followFeed.clearItems();
-                    followFeed.requestFocus();
-                    loadFollow(true);
-                }
-            } else if (pages[selected] != null) pages[selected].onShow();
+            else if (pages[selected] != null) pages[selected].onShow();
         }
     }
 
@@ -1292,12 +1181,6 @@ public class MainActivity extends Activity implements FeedView.Host {
             feed.refreshDanmakuSettings();
             if (!feed.items().isEmpty() && loadingLayer.getVisibility() != View.VISIBLE) feed.play();
             if (!dockOpen && !isUnder(dockHost, getCurrentFocus())) feed.requestFocus();
-        } else if (selected == TAB_FOLLOW) {
-            if (followFeed != null) {
-                followFeed.refreshDanmakuSettings();
-                if (!followFeed.items().isEmpty()) followFeed.play();
-                if (!dockOpen && !isUnder(dockHost, getCurrentFocus())) followFeed.requestFocus();
-            }
         } else if (pages[selected] != null) {
             pages[selected].onShow();
         }
@@ -1310,10 +1193,10 @@ public class MainActivity extends Activity implements FeedView.Host {
         feedNoGrowthRetries = 0;
         feed.clearItems();
         loadFeed();
-        // 关注流跟账号绑定：换号/退出后整份作废，下次进「关注」重新拉
-        if (followFeed != null) followFeed.clearItems();
-        followRequestVersion++;
-        followNoGrowthRetries = 0;
+        // 关注页跟账号绑定：换号/退出后下次进入重新拉
+        if (pages[TAB_FOLLOW] instanceof FollowPage) {
+            ((FollowPage) pages[TAB_FOLLOW]).onRefreshFeedSources();
+        }
     }
 
     @Override
@@ -1322,7 +1205,6 @@ public class MainActivity extends Activity implements FeedView.Host {
         backDown = false;
         if (isInlinePlaying()) inlinePlayer.pause();
         if (selected == TAB_FEED && feed != null) feed.stop();
-        if (selected == TAB_FOLLOW && followFeed != null) followFeed.stop();
         if (!isStreamTab(selected) && pages[selected] != null) pages[selected].onHide();
     }
 
@@ -1344,7 +1226,6 @@ public class MainActivity extends Activity implements FeedView.Host {
             }
         }
         if (feed != null) feed.destroy();
-        if (followFeed != null) followFeed.destroy();
         if (inlinePlayer != null) {
             inlinePlayer.release();
             inlinePlayer = null;

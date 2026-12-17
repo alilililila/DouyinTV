@@ -1,6 +1,7 @@
 package com.android.douyin.tv.net;
 
 import com.android.douyin.tv.model.Aweme;
+import com.android.douyin.tv.model.Friend;
 import com.android.douyin.tv.model.LiveRoom;
 import com.android.douyin.tv.model.UserProfile;
 import com.android.douyin.tv.util.Diag;
@@ -737,6 +738,73 @@ public final class DouyinApi {
 
     public List<LiveRoom> liveFollowing(int count) throws IOException {
         return liveList("/webcast/web/feed/follow/", count, false);
+    }
+
+    /** 关注页专用：每次都从第一页拉，不影响直播 tab 的翻页 offset。 */
+    public List<LiveRoom> followingLive(int count) throws IOException {
+        liveFollowOffset = 0;
+        return liveList("/webcast/web/feed/follow/", count, false);
+    }
+
+    public static final class FollowingPage {
+        public final List<Friend> authors;
+        public final long nextCursor;
+        public final boolean hasMore;
+
+        private FollowingPage(List<Friend> authors, long nextCursor, boolean hasMore) {
+            this.authors = authors;
+            this.nextCursor = nextCursor;
+            this.hasMore = hasMore;
+        }
+    }
+
+    /** 关注页：已关注博主列表（第一页）。 */
+    public FollowingPage followingPage(long cursor) throws IOException {
+        if (!loggedIn()) throw new IOException("请先扫码登录");
+        JSONObject self = selfUser();
+        String secUid = self == null ? null : self.optString("sec_uid", "");
+        if (secUid == null || secUid.isEmpty()) throw new IOException("未取得抖音账号信息");
+        long maxTime = cursor == 0L ? System.currentTimeMillis() / 1000L : cursor;
+        Map<String, String> p = base();
+        p.put("user_id", Aweme.optId(self, "uid"));
+        p.put("sec_user_id", secUid);
+        p.put("max_time", String.valueOf(maxTime));
+        p.put("min_time", "0");
+        p.put("offset", "0");
+        p.put("count", "20");
+        p.put("source_type", "1");
+        p.put("is_top", "1");
+        p.put("verifyFp", cookies.get("s_v_web_id"));
+        p.put("fp", cookies.get("s_v_web_id"));
+        p.put("msToken", cookies.get("msToken"));
+        JSONObject o = json(getAuthedJson(HOST, "/aweme/v1/web/user/following/list/", p,
+                HOST + "/user/" + Http.enc(secUid)));
+        if (o == null || o.optInt("status_code", 0) != 0) throw new IOException("关注列表加载失败");
+        if (!o.has("followings")) throw new IOException("抖音未返回关注列表");
+        JSONArray data = o.optJSONArray("followings");
+        List<Friend> authors = new ArrayList<>();
+        if (data != null) {
+            for (int i = 0; i < data.length(); i++) {
+                JSONObject u = data.optJSONObject(i);
+                if (u == null) continue;
+                Friend author = new Friend();
+                author.secUid = u.optString("sec_uid", "");
+                if (author.secUid.isEmpty()) continue;
+                author.id = Aweme.optId(u, "uid");
+                author.name = u.optString("nickname", "");
+                author.uniqueId = u.optString("unique_id", "");
+                if (author.uniqueId.isEmpty()) {
+                    String shortId = Aweme.optId(u, "short_id");
+                    if (!"0".equals(shortId)) author.uniqueId = shortId;
+                }
+                author.avatar = Aweme.firstUrl(u.optJSONObject("avatar_thumb"));
+                if (author.avatar.isEmpty()) author.avatar = Aweme.firstUrl(u.optJSONObject("avatar_small"));
+                authors.add(author);
+            }
+        }
+        long next = o.optLong("min_time");
+        boolean more = o.optBoolean("has_more") || o.optInt("has_more") == 1;
+        return new FollowingPage(authors, next, more && next > 0L && next != maxTime);
     }
 
     public void resetLiveOffsets() {

@@ -694,7 +694,7 @@ public final class Ui {
                 addView(icon, lp(dp(c, iconDp), dp(c, iconDp)));
             }
 
-            label = Ui.text(c, text == null ? "" : text, overlay ? 12 : 11, 0xE6FFFFFF, false);
+            label = Ui.text(c, text == null ? "" : text, overlay ? 11.5f : 11, 0xE6FFFFFF, false);
             label.setSingleLine(true);
             label.setGravity(Gravity.CENTER);
             label.setIncludeFontPadding(false);

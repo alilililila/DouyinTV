@@ -45,6 +45,7 @@ public class LivePage extends ShellPage implements LiveFeedView.Host {
     private boolean noMore;
     private boolean active;
     private String errorMessage = "";
+    private LiveRoom pendingRoom;
 
     public LivePage(Context c, ShellHost host) {
         super(c);
@@ -93,8 +94,39 @@ public class LivePage extends ShellPage implements LiveFeedView.Host {
     public void onShow() {
         active = true;
         handler.removeCallbacks(deferredPlay);
+        if (pendingRoom != null) {
+            LiveRoom r = pendingRoom;
+            pendingRoom = null;
+            showRoom(r);
+            return;
+        }
         if ((!loaded || feed.rooms().isEmpty()) && !loading) loadFirst();
         else if (!feed.rooms().isEmpty()) handler.postDelayed(deferredPlay, 80L);
+    }
+
+    /** 从关注页等入口直接打开某个直播间。 */
+    public void openRoom(LiveRoom room) {
+        if (room == null) return;
+        pendingRoom = room;
+        if (active) {
+            pendingRoom = null;
+            showRoom(room);
+        }
+    }
+
+    private void showRoom(LiveRoom room) {
+        loading = false;
+        loadingMore = false;
+        loaded = true;
+        noMore = true;
+        errorMessage = "";
+        handler.removeCallbacks(delayedLoadingBar);
+        if (loadingBar != null) loadingBar.setVisibility(View.GONE);
+        loadingLayer.setVisibility(View.GONE);
+        feed.setVisibility(View.VISIBLE);
+        java.util.List<LiveRoom> one = new java.util.ArrayList<>();
+        one.add(room);
+        feed.setRooms(one, active);
     }
 
     @Override
