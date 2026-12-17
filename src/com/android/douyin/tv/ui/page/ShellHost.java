@@ -1,7 +1,6 @@
 package com.android.douyin.tv.ui.page;
 
 import com.android.douyin.tv.model.LiveRoom;
-import com.android.douyin.tv.util.Store;
 
 /** 页面与主框架之间的桥。 */
 public interface ShellHost {
@@ -13,10 +12,6 @@ public interface ShellHost {
     default void openLive(LiveRoom room) {}
 
     void openRelay();
-
-    void openShareEntry(Store.ShareEntry e);
-
-    void playRecent(int index);
 
     void refreshDanmakuSettings();
 

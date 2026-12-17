@@ -36,6 +36,7 @@ import com.android.douyin.tv.util.ShareHub;
 import com.android.douyin.tv.util.Store;
 import com.android.douyin.tv.util.Theme;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -135,7 +136,7 @@ public class MainActivity extends Activity implements FeedView.Host {
             hub.setStatusListener(this::lanStatusFields);
             hub.setRemoteListener(this::handleRemote);
             hub.setSendListener(e -> runOnUiThread(() -> {
-                if (!isFinishing() && !isDestroyed()) PlayerActivity.openShared(this, e);
+                if (!isFinishing() && !isDestroyed()) openSharedEntry(e);
             }));
         }
         // 「我的」的预热挂在首屏成功之后（见 loadFeed），这里只负责把推荐流拉起来
@@ -233,6 +234,52 @@ public class MainActivity extends Activity implements FeedView.Host {
                 dockHost.setVisibility(View.GONE);
             }
         }
+    }
+
+    /** 手机发来的投屏视频：和「历史」一样走页内播放层，侧栏/返回键都复用同一套逻辑。 */
+    public void openSharedEntry(final Store.ShareEntry e) {
+        if (e == null || e.awemeId == null || e.awemeId.isEmpty()) return;
+        if (!resumed) {
+            // 还在扫码页/作者页等其他界面时，先把主界面带回前台再播
+            Intent i = new Intent(this, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            i.putExtra("shareAwemeId", e.awemeId);
+            startActivity(i);
+            return;
+        }
+        openSharedById(e.awemeId);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String id = intent == null ? null : intent.getStringExtra("shareAwemeId");
+        if (id != null && !id.isEmpty()) openSharedById(id);
+    }
+
+    private void openSharedById(final String awemeId) {
+        if (awemeId == null || awemeId.isEmpty()) return;
+        Async.run(() -> {
+            Aweme remote = null;
+            try {
+                remote = App.get().api().detail(awemeId);
+            } catch (Exception ignored) {
+            }
+            if (remote != null && (remote.playable() || remote.images)) return remote;
+            for (Aweme recent : App.get().store().recent()) {
+                if (awemeId.equals(recent.id) && (recent.playable() || recent.images)) return recent;
+            }
+            return null;
+        }, (a, error) -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (a == null) {
+                toast("视频暂时无法播放");
+                return;
+            }
+            if (a.desc != null && !a.desc.isEmpty()) App.get().store().renameShare(a.id, a.desc);
+            playInline(Collections.singletonList(a), 0, null, null, false);
+        });
     }
 
     public boolean isInlinePlaying() {
@@ -886,18 +933,10 @@ public class MainActivity extends Activity implements FeedView.Host {
                 startActivity(new Intent(MainActivity.this, ShareActivity.class));
             }
 
-            @Override public void openShareEntry(Store.ShareEntry e) {
-                PlayerActivity.openShared(MainActivity.this, e);
-            }
-
             @Override public void openLive(LiveRoom room) {
                 ShellPage p = pageFor(TAB_LIVE);
                 if (p instanceof LivePage) ((LivePage) p).openRoom(room);
                 selectTab(TAB_LIVE, true);
-            }
-
-            @Override public void playRecent(int index) {
-                PlayerActivity.openRecent(MainActivity.this, index);
             }
 
             @Override public void refreshDanmakuSettings() {
@@ -1099,22 +1138,12 @@ public class MainActivity extends Activity implements FeedView.Host {
     }
 
     private long lastBackAt = 0L;
+    private boolean resumed;
 
     private void handleBack() {
-        // 页内播放层开着：返回先退出这一层，回到刚才的列表
+        // 页内播放层开着：返回先退出侧栏/子列表，最后才关这一层
         if (isInlinePlaying()) {
-            FeedView inlineFeed = inlinePlayer.feed();
-            if (inlineFeed.hasOpenComments()) {
-                inlineFeed.backComments();
-                lastBackAt = 0L;
-                return;
-            }
-            if (inlineFeed.hasSubList()) {
-                inlineFeed.popSubList();
-                lastBackAt = 0L;
-                return;
-            }
-            closeInlinePlayer();
+            inlinePlayer.handleBack();
             lastBackAt = 0L;
             return;
         }
@@ -1190,6 +1219,7 @@ public class MainActivity extends Activity implements FeedView.Host {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         backDown = false;
         if (isFinishing()) return;
         refreshFeedAccount();
@@ -1223,6 +1253,7 @@ public class MainActivity extends Activity implements FeedView.Host {
     @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
         backDown = false;
         if (isInlinePlaying()) inlinePlayer.pause();
         if (selected == TAB_FEED && feed != null) feed.stop();

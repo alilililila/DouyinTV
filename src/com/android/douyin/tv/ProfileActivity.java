@@ -139,7 +139,7 @@ public class ProfileActivity extends Activity {
     }
 
     private void closeInlineOrFinish() {
-        if (isInlinePlaying()) inlinePlayer.close();
+        if (isInlinePlaying()) inlinePlayer.handleBack();
         else finish();
     }
 
@@ -283,7 +283,9 @@ public class ProfileActivity extends Activity {
         avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
         avatarFrame.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
         String avatarUrl = p != null ? p.avatar : (posts.isEmpty() ? "" : posts.get(0).authorAvatar);
-        if (avatarUrl != null && !avatarUrl.isEmpty()) {
+        boolean hasAvatar = avatarUrl != null && !avatarUrl.isEmpty();
+        initial.setVisibility(hasAvatar ? View.GONE : View.VISIBLE);
+        if (hasAvatar) {
             Images.load(avatarUrl, avatar, Ui.dp(this, 78), 0);
         }
         header.addView(avatarFrame, Ui.lp(Ui.dp(this, 78), Ui.dp(this, 78)));

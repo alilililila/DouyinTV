@@ -51,8 +51,23 @@ public class InlinePlayer extends FrameLayout {
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         // 左上角返回：样式与「创作者作品」子列表共用 TopBack，不再各写一套
-        back = TopBack.create(c, this::close);
+        back = TopBack.create(c, this::handleBack);
         addView(back, TopBack.place(c, 14, 12));
+    }
+
+    /** 返回：先收侧栏 / 子列表，最后才关闭整层播放。 */
+    public boolean handleBack() {
+        if (!isPlaying()) return false;
+        if (feed.hasOpenComments()) {
+            feed.backComments();
+            return true;
+        }
+        if (feed.hasSubList()) {
+            feed.popSubList();
+            return true;
+        }
+        close();
+        return true;
     }
 
     /** 顶部菜单保留时，返回钮下移，避免被顶栏盖住。 */

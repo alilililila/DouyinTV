@@ -17,7 +17,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.android.douyin.tv.App;
-import com.android.douyin.tv.PlayerActivity;
 import com.android.douyin.tv.model.Aweme;
 import com.android.douyin.tv.net.DouyinApi;
 import com.android.douyin.tv.ui.IconView;

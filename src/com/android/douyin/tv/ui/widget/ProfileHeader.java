@@ -148,10 +148,13 @@ public class ProfileHeader extends LinearLayout {
         nameView.setText(n.isEmpty() ? "抖音用户" : n);
         initialView.setText(n.isEmpty() ? "抖"
                 : n.substring(0, n.offsetByCodePoints(0, 1)));
+        boolean hasAvatar = avatar != null && !avatar.isEmpty();
+        // 有头像地址时不再露出首字占位，避免图片淡入/刷新时闪一下字母
+        initialView.setVisibility(hasAvatar ? GONE : VISIBLE);
         String id = uniqueId == null ? "" : uniqueId;
         idView.setText(id.isEmpty() ? "" : "抖音号：" + id);
         idView.setVisibility(id.isEmpty() ? GONE : VISIBLE);
-        if (avatar != null && !avatar.isEmpty()) {
+        if (hasAvatar) {
             avatarView.setVisibility(VISIBLE);
             Images.load(avatar, avatarView, Ui.dp(c, AVATAR_DP * 2), 0);
         } else {
