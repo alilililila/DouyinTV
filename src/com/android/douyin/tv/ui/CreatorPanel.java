@@ -97,8 +97,14 @@ public class CreatorPanel extends FrameLayout {
         }
         bringToFront();
         slideIn();
-        renderLoading();
         if (!wasOpen && listener != null) listener.onOpenChanged(true);
+        ProfileCache.Entry cached = ProfileCache.get(id);
+        if (cached != null && cached.complete()) {
+            // 缓存已完整：直接画结果，不再先铺一遍加载态再立刻拆掉重建
+            render(id, cached.profile, cached.page);
+            return;
+        }
+        renderLoading();
         ProfileCache.fetch(id, (resolved, p, page) -> {
             if (!open || !resolved.equals(secUid)) return;
             render(resolved, p, page);

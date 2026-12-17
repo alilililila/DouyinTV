@@ -20,7 +20,9 @@ import com.android.douyin.tv.util.Images;
  */
 public class ProfileHeader extends LinearLayout {
     private static final int AVATAR_DP = 88;
-    private static final int COVER_H_DP = 170;
+    private static final int COVER_H_DP = 200;
+    /** 资料卡往上压进封面这么多，圆角后面露出背景图才看得出来。 */
+    private static final int CARD_OVERLAP_DP = 24;
     private static final int SHEET_BG = 0xFF121213;
 
     private final FrameLayout coverBox;
@@ -54,7 +56,7 @@ public class ProfileHeader extends LinearLayout {
 
         LinearLayout idRow = Ui.row(c);
         idRow.setGravity(Gravity.CENTER_VERTICAL);
-        Ui.padding(idRow, 18, 0, 18, 12);
+        Ui.padding(idRow, 18, 0, 18, 12 + CARD_OVERLAP_DP);
 
         int av = Ui.dp(c, AVATAR_DP);
         FrameLayout avatarBox = new FrameLayout(c);
@@ -124,7 +126,9 @@ public class ProfileHeader extends LinearLayout {
         tagRow.setGravity(Gravity.CENTER_VERTICAL);
         body.addView(tagRow, Ui.margin(-1, -2, 0, Ui.dp(c, 10), 0, 0));
         sheet.addView(body, new LayoutParams(-1, -2));
-        addView(sheet, new LayoutParams(-1, -2));
+        LayoutParams sheetLp = new LayoutParams(-1, -2);
+        sheetLp.topMargin = -Ui.dp(c, CARD_OVERLAP_DP);
+        addView(sheet, sheetLp);
     }
 
     /** 覆盖在封面右上角的按钮（「我的」页的登录/退出）。 */
