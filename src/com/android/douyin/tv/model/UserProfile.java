@@ -1,5 +1,6 @@
 package com.android.douyin.tv.model;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class UserProfile {
@@ -7,6 +8,14 @@ public class UserProfile {
     public String nickname = "";
     public String avatar = "";
     public String signature = "";
+    /** 官方主页背景图（cover_url），可能为空。 */
+    public String cover = "";
+    /** 抖音号：优先 unique_id，没有数字就回退 short_id。 */
+    public String uniqueId = "";
+    /** IP 属地（去掉「IP属地：」前缀）。 */
+    public String ip = "";
+    /** 性别：男 / 女，未知为空。 */
+    public String gender = "";
     public long followers;
     public long following;
     public long awemes;
@@ -27,10 +36,46 @@ public class UserProfile {
             String direct = user.optString("avatar_url", "");
             if (direct.startsWith("http")) p.avatar = direct;
         }
+        p.cover = firstUrl(user.opt("cover_url"));
+        if (p.cover.isEmpty()) p.cover = firstUrl(user.opt("white_cover_url"));
+        if (p.cover.isEmpty()) p.cover = firstUrl(user.opt("background_image"));
+        String uid = user.optString("unique_id", "").trim();
+        if (uid.isEmpty()) {
+            long shortId = user.optLong("short_id", 0L);
+            if (shortId > 0) uid = String.valueOf(shortId);
+        }
+        p.uniqueId = uid;
+        String ip = user.optString("ip_location", "").trim();
+        if (ip.isEmpty()) ip = user.optString("province", "").trim();
+        if (ip.startsWith("IP属地")) ip = ip.substring(4).replace("：", "").replace(":", "").trim();
+        p.ip = "未知".equals(ip) ? "" : ip;
+        int gender = user.optInt("gender", 0);
+        p.gender = gender == 1 ? "男" : gender == 2 ? "女" : "";
         p.followers = user.optLong("follower_count");
         p.following = user.optLong("following_count");
         p.awemes = user.optLong("aweme_count");
         p.likes = user.optLong("total_favorited");
         return p;
+    }
+
+    /** 背景图字段可能是 url_list 数组、对象或字符串，统一取出第一个 http 链接。 */
+    private static String firstUrl(Object v) {
+        if (v instanceof JSONObject) {
+            String u = Aweme.firstUrl((JSONObject) v);
+            return u.isEmpty() ? firstUrl(((JSONObject) v).opt("url")) : u;
+        }
+        if (v instanceof JSONArray) {
+            JSONArray arr = (JSONArray) v;
+            for (int i = 0; i < arr.length(); i++) {
+                String u = firstUrl(arr.opt(i));
+                if (!u.isEmpty()) return u;
+            }
+            return "";
+        }
+        if (v instanceof String) {
+            String s = (String) v;
+            return s.startsWith("http") ? s : "";
+        }
+        return "";
     }
 }

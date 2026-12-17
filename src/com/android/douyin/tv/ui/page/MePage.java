@@ -11,7 +11,6 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -27,11 +26,10 @@ import com.android.douyin.tv.ui.Ui;
 import com.android.douyin.tv.ui.VideoPage;
 import com.android.douyin.tv.ui.widget.CardGrid;
 import com.android.douyin.tv.ui.widget.FocusScrollView;
-import com.android.douyin.tv.ui.widget.RoundFrame;
+import com.android.douyin.tv.ui.widget.ProfileHeader;
 import com.android.douyin.tv.ui.widget.TvDialog;
 import com.android.douyin.tv.update.UpdateManager;
 import com.android.douyin.tv.util.Async;
-import com.android.douyin.tv.util.Images;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,9 +59,8 @@ public class MePage extends ShellPage {
     private int activeTab = TAB_WORKS;
     private String secUid;
     private long signature = Long.MIN_VALUE;
-    private ImageView accountAvatar;
-    private TextView nameInitial, accountName, accountBio, tabSummary;
-    private LinearLayout accountStats;
+    private TextView tabSummary;
+    private ProfileHeader header;
     private FrameLayout contentHost;
     private CardGrid activeGrid;
     private Ui.IconButton sessionButton;
@@ -105,10 +102,7 @@ public class MePage extends ShellPage {
             buildPage();
         }
         refreshRecents();
-        if (profile != null && accountAvatar != null
-                && (accountAvatar.getDrawable() == null || accountAvatar.getAlpha() < 1f)) {
-            paintProfile();
-        }
+        if (profile != null && header != null) paintProfile();
         loadProfile();
         pruneUnlikedLikes();
         refreshLikesIfChanged();
@@ -196,48 +190,21 @@ public class MePage extends ShellPage {
         Context c = getContext();
         final boolean logged = logged();
 
-        // 1. 顶部无框轻量化个人资料区（直接融入深色背景，不用卡片壳）
-        LinearLayout header = Ui.row(c);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setClipChildren(false);
-        Ui.padding(header, 4, 8, 4, 8);
-
-        RoundFrame portrait = RoundFrame.circle(c);
-        // 4.4 的硬件层对 clipPath 支持不完整，头像这种小图强制走软件层，圆角才一定生效
-        portrait.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null);
-        portrait.setBackgroundColor(Ui.PRIMARY);
-        nameInitial = Ui.bold(c, "", 28, Ui.ON_ACCENT);
-        nameInitial.setGravity(Gravity.CENTER);
-        portrait.addView(nameInitial, new FrameLayout.LayoutParams(-1, -1));
-        accountAvatar = new ImageView(c);
-        accountAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        portrait.addView(accountAvatar, new FrameLayout.LayoutParams(-1, -1));
-        header.addView(portrait, Ui.lp(Ui.dp(c, 72), Ui.dp(c, 72)));
-
-        LinearLayout info = Ui.column(c);
-        Ui.padding(info, 20, 0, 16, 0);
-        accountName = Ui.ellipsis(c, "", 24, Ui.TEXT, 1);
-        accountName.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        info.addView(accountName);
-        accountBio = Ui.ellipsis(c, "", 13, Ui.TEXT_3, 1);
-        accountBio.setSingleLine(true);
-        info.addView(accountBio, Ui.margin(-1, -2, 0, Ui.dp(c, 6), 0, 0));
-        header.addView(info, Ui.lp(0, -2, 1f));
-
-        accountStats = Ui.row(c);
-        accountStats.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(accountStats, Ui.margin(-2, -2, 0, 0, Ui.dp(c, 16), 0));
-
+        // 1. 官方风格个人主页头：背景图 + 头像昵称 + 深色圆角资料卡（和创作者侧栏复用同一个控件）
+        header = new ProfileHeader(c);
         sessionButton = Ui.iconAction(c, logged ? IconView.LOGOUT : IconView.USER,
                 logged ? "退出" : "登录",
-                logged ? "退出登录" : "扫码登录", false, false,
+                logged ? "退出登录" : "扫码登录", true, false,
                 () -> { if (logged()) confirmLogout(); else host.openLogin(); });
         sessionButton.setFocusColor(logged ? 0xFFFF4D4F : 0);
         sessionButton.setId(View.generateViewId());
         sessionButton.setNextFocusLeftId(sessionButton.getId());
         sessionButton.setNextFocusRightId(sessionButton.getId());
-        header.addView(sessionButton, Ui.lp(-2, -2));
-        col.addView(header, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 22)));
+        header.addTopEnd(sessionButton);
+        // 触摸版把封面顶到屏幕左右两边和顶边，电视版留在页面留白内
+        int outEdge = Ui.hasTouch(c) ? Ui.dp(c, 56) : 0;
+        int outTop = Ui.hasTouch(c) ? -Ui.dp(c, 26) : 0;
+        col.addView(header, Ui.margin(-1, -2, -outEdge, outTop, -outEdge, Ui.dp(c, 18)));
         paintProfile();
 
         // 2. 分区标签栏：等分铺满整行（触摸版拉到屏幕两边，不留左右空）
@@ -915,58 +882,30 @@ public class MePage extends ShellPage {
     }
 
     private void paintProfile() {
-        Context c = getContext();
+        if (header == null) return;
         String rawName = logged() ? App.get().store().lastAccountName() : "";
         String name = rawName == null ? "" : rawName;
-        accountName.setText(name.isEmpty() ? (logged() ? "抖音账号" : "未登录") : name);
-        nameInitial.setText(name.isEmpty() ? "抖" : name.substring(0, name.offsetByCodePoints(0, 1)));
-        String bio = !logged() ? "扫码登录查看作品、喜欢与收藏"
-                : profile == null || profile.signature == null || profile.signature.isEmpty()
-                ? "记录美好生活" : profile.signature;
-        accountBio.setText(bio);
+        if (name.isEmpty() && profile != null) name = profile.nickname;
         String avatarUrl = (profile != null && !profile.avatar.isEmpty())
                 ? profile.avatar
                 : (logged() ? App.get().store().lastAccountAvatar() : "");
         if (avatarUrl.isEmpty() && !works.isEmpty() && !works.get(0).authorAvatar.isEmpty()) {
             avatarUrl = works.get(0).authorAvatar;
         }
-        if (!avatarUrl.isEmpty()) {
-            Images.load(avatarUrl, accountAvatar, Ui.dp(c, 74), 0);
-        }
-        accountStats.removeAllViews();
-        if (profile == null) {
-            if (logged()) {
-                for (int i = 0; i < 3; i++) {
-                    LinearLayout sk = Ui.column(c);
-                    sk.setGravity(Gravity.CENTER_HORIZONTAL);
-                    sk.addView(Ui.skeletonBlock(c, 34, 18, 6));
-                    sk.addView(Ui.skeletonBlock(c, 28, 10, 5), Ui.margin(Ui.dp(c, 28), Ui.dp(c, 10), 0, Ui.dp(c, 6), 0, 0));
-                    accountStats.addView(Ui.pulse(sk), Ui.margin(-2, -2, Ui.dp(c, 14), 0, Ui.dp(c, 10), 0));
-                }
-            }
-            return;
-        }
-        addStat("关注", profile.following);
-        addStat("粉丝", profile.followers);
-        addStat("获赞", profile.likes);
-    }
-
-    private void addStat(String label, long count) {
-        Context c = getContext();
-        LinearLayout stat = Ui.column(c);
-        stat.setGravity(Gravity.CENTER_HORIZONTAL);
-        stat.setMinimumWidth(Ui.dp(c, 54));
-        TextView num = Ui.bold(c, Ui.count(count), 19, Ui.ACCENT_TEXT);
-        num.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams np = Ui.lp(-2, -2);
-        np.gravity = Gravity.CENTER_HORIZONTAL;
-        TextView lab = Ui.text(c, label, 12, Ui.TEXT_3, false);
-        lab.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams lp = Ui.margin(-2, -2, 0, Ui.dp(c, 2), 0, 0);
-        lp.gravity = Gravity.CENTER_HORIZONTAL;
-        stat.addView(num, np);
-        stat.addView(lab, lp);
-        accountStats.addView(stat, Ui.margin(-2, -2, Ui.dp(c, 14), 0, Ui.dp(c, 10), 0));
+        String bio = !logged() ? "扫码登录查看作品、喜欢与收藏"
+                : profile == null || profile.signature == null || profile.signature.isEmpty()
+                ? "记录美好生活" : profile.signature;
+        UserProfile p = logged() ? profile : null;
+        header.bind(name.isEmpty() ? (logged() ? "抖音账号" : "未登录") : name,
+                avatarUrl,
+                p == null ? "" : p.cover,
+                p == null ? "" : p.uniqueId,
+                p == null ? -1 : p.likes,
+                p == null ? -1 : p.following,
+                p == null ? -1 : p.followers,
+                bio,
+                p == null ? "" : p.ip,
+                p == null ? "" : p.gender);
     }
 
     private void confirmLogout() {

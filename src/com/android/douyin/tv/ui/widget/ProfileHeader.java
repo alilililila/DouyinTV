@@ -1,0 +1,181 @@
+package com.android.douyin.tv.ui.widget;
+
+import android.content.Context;
+import android.graphics.Typeface;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.android.douyin.tv.ui.Ui;
+import com.android.douyin.tv.util.Images;
+
+/**
+ * 官方风格的个人主页头部：全宽背景图 + 底部渐变、左侧带白边的圆头像、
+ * 右侧昵称/抖音号，下面是深色圆角卡片（获赞/关注/粉丝 + 简介 + IP/性别标签）。
+ * 「我的」页和视频页创作者侧栏共用同一套排布，改一处两边同步。
+ */
+public class ProfileHeader extends LinearLayout {
+    private static final int AVATAR_DP = 94;
+    private static final int COVER_H_DP = 208;
+    private static final int SHEET_BG = 0xFF121213;
+
+    private final FrameLayout coverBox;
+    private final ImageView coverView;
+    private final ImageView avatarView;
+    private final TextView initialView;
+    private final TextView nameView;
+    private final TextView idView;
+    private final TextView bioView;
+    private final TextView[] statNums = new TextView[3];
+    private final LinearLayout tagRow;
+
+    public ProfileHeader(Context c) {
+        super(c);
+        setOrientation(VERTICAL);
+        setClipChildren(false);
+        setClipToPadding(false);
+
+        coverBox = new FrameLayout(c);
+        // 没拿到背景图时也有一块深灰底，头像和昵称不至于悬空
+        coverBox.setBackgroundColor(0xFF23262B);
+        int coverH = Ui.dp(c, COVER_H_DP);
+        coverView = new ImageView(c);
+        coverView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        coverBox.addView(coverView, new FrameLayout.LayoutParams(-1, coverH));
+        View scrim = new View(c);
+        scrim.setBackground(Ui.scrimBottom(c));
+        coverBox.addView(scrim, new FrameLayout.LayoutParams(-1, coverH));
+
+        LinearLayout idRow = Ui.row(c);
+        idRow.setGravity(Gravity.CENTER_VERTICAL);
+        Ui.padding(idRow, 18, 0, 18, 16);
+
+        int av = Ui.dp(c, AVATAR_DP);
+        FrameLayout avatarBox = new FrameLayout(c);
+        RoundFrame ring = RoundFrame.circle(c);
+        ring.setBackgroundColor(0xFFFFFFFF);
+        // 4.4 的硬件层对 clipPath 支持不完整，圆形裁切强制走软件层
+        ring.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        RoundFrame inner = RoundFrame.circle(c);
+        inner.setBackgroundColor(0xFF2A2A2E);
+        inner.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        FrameLayout.LayoutParams innerLp = new FrameLayout.LayoutParams(-1, -1);
+        int stroke = Ui.dp(c, 3);
+        innerLp.setMargins(stroke, stroke, stroke, stroke);
+        ring.addView(inner, innerLp);
+        initialView = Ui.bold(c, "抖", 34, 0xFFFFFFFF);
+        initialView.setGravity(Gravity.CENTER);
+        inner.addView(initialView, new FrameLayout.LayoutParams(-1, -1));
+        avatarView = new ImageView(c);
+        avatarView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        inner.addView(avatarView, new FrameLayout.LayoutParams(-1, -1));
+        avatarBox.addView(ring, new FrameLayout.LayoutParams(-1, -1));
+        idRow.addView(avatarBox, new LinearLayout.LayoutParams(av, av));
+
+        LinearLayout info = Ui.column(c);
+        info.setPadding(Ui.dp(c, 14), 0, 0, Ui.dp(c, 6));
+        nameView = Ui.ellipsis(c, "", 26, 0xFFFFFFFF, 1);
+        nameView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        info.addView(nameView);
+        idView = Ui.text(c, "", 13, 0xB3FFFFFF, false);
+        idView.setSingleLine(true);
+        idView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        info.addView(idView, Ui.margin(-1, -2, 0, Ui.dp(c, 4), 0, 0));
+        idRow.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
+        coverBox.addView(idRow, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        addView(coverBox, new LayoutParams(-1, -2));
+
+        RoundFrame sheet = new RoundFrame(c, 16f);
+        sheet.setBackgroundColor(SHEET_BG);
+        LinearLayout body = Ui.column(c);
+        Ui.padding(body, 18, 16, 18, 16);
+
+        // 统计行：数字大号粗体 + 灰色小标签，顺序和官方一致（获赞 / 关注 / 粉丝）
+        LinearLayout statsRow = Ui.row(c);
+        statsRow.setGravity(Gravity.CENTER_VERTICAL);
+        String[] labels = {"获赞", "关注", "粉丝"};
+        for (int i = 0; i < labels.length; i++) {
+            LinearLayout pair = Ui.row(c);
+            pair.setGravity(Gravity.CENTER_VERTICAL);
+            TextView num = Ui.bold(c, "—", 20, 0xFFFFFFFF);
+            statNums[i] = num;
+            pair.addView(num);
+            TextView lab = Ui.text(c, labels[i], 13.5f, 0x8CFFFFFF, false);
+            pair.addView(lab, Ui.margin(-2, -2, Ui.dp(c, 5), 0, 0, 0));
+            statsRow.addView(pair, Ui.margin(-2, -2, 0, 0, Ui.dp(c, 22), 0));
+        }
+        body.addView(statsRow);
+
+        bioView = Ui.text(c, "", 14.5f, 0xE6FFFFFF, false);
+        bioView.setLineSpacing(Ui.dp(c, 4), 1f);
+        bioView.setMaxLines(3);
+        bioView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        body.addView(bioView, Ui.margin(-1, -2, 0, Ui.dp(c, 12), 0, 0));
+
+        tagRow = Ui.row(c);
+        tagRow.setGravity(Gravity.CENTER_VERTICAL);
+        body.addView(tagRow, Ui.margin(-1, -2, 0, Ui.dp(c, 12), 0, 0));
+        sheet.addView(body, new LayoutParams(-1, -2));
+        addView(sheet, new LayoutParams(-1, -2));
+    }
+
+    /** 覆盖在封面右上角的按钮（「我的」页的登录/退出）。 */
+    public void addTopEnd(View v) {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2,
+                Gravity.TOP | Gravity.END);
+        lp.topMargin = Ui.dp(getContext(), 8);
+        lp.rightMargin = Ui.dp(getContext(), 10);
+        coverBox.addView(v, lp);
+    }
+
+    /**
+     * 绑定资料。三围数字传负数表示还没拉到（显示占位横线），
+     * 头像/背景图传空就保留占位底，不会闪白。
+     */
+    public void bind(String name, String avatar, String cover, String uniqueId,
+                     long likes, long following, long followers,
+                     String signature, String ip, String gender) {
+        Context c = getContext();
+        String n = name == null ? "" : name;
+        nameView.setText(n.isEmpty() ? "抖音用户" : n);
+        initialView.setText(n.isEmpty() ? "抖"
+                : n.substring(0, n.offsetByCodePoints(0, 1)));
+        String id = uniqueId == null ? "" : uniqueId;
+        idView.setText(id.isEmpty() ? "" : "抖音号：" + id);
+        idView.setVisibility(id.isEmpty() ? GONE : VISIBLE);
+        if (avatar != null && !avatar.isEmpty()) {
+            avatarView.setVisibility(VISIBLE);
+            Images.load(avatar, avatarView, Ui.dp(c, AVATAR_DP * 2), 0);
+        } else {
+            avatarView.setVisibility(GONE);
+        }
+        if (cover != null && !cover.isEmpty()) {
+            Images.load(cover, coverView, Ui.dp(c, 420), 0);
+        } else {
+            coverView.setTag(null);
+            coverView.setImageDrawable(null);
+        }
+        statNums[0].setText(likes < 0 ? "—" : Ui.count(likes));
+        statNums[1].setText(following < 0 ? "—" : Ui.count(following));
+        statNums[2].setText(followers < 0 ? "—" : Ui.count(followers));
+        String bio = signature == null ? "" : signature.trim();
+        bioView.setText(bio);
+        bioView.setVisibility(bio.isEmpty() ? GONE : VISIBLE);
+        tagRow.removeAllViews();
+        addTag(c, ip, "IP：");
+        addTag(c, gender, "");
+        tagRow.setVisibility(tagRow.getChildCount() == 0 ? GONE : VISIBLE);
+    }
+
+    private void addTag(Context c, String text, String prefix) {
+        if (text == null || text.isEmpty()) return;
+        TextView tv = Ui.text(c, prefix + text, 12, 0xB3FFFFFF, false);
+        tv.setBackground(Ui.round(c, 0x1AFFFFFF, 5));
+        tv.setPadding(Ui.dp(c, 8), Ui.dp(c, 4), Ui.dp(c, 8), Ui.dp(c, 4));
+        tv.setSingleLine(true);
+        tagRow.addView(tv, Ui.margin(-2, -2, 0, 0, Ui.dp(c, 8), 0));
+    }
+}

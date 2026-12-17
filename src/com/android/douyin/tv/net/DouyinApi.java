@@ -1047,7 +1047,6 @@ public final class DouyinApi {
         String ip = c.optString("ip_label", "").trim();
         if (ip.startsWith("IP属地：") || ip.startsWith("IP属地:")) ip = ip.substring(5).trim();
         item.ipLabel = ip;
-        item.authorDigged = c.optInt("is_author_digged", 0) == 1 || c.optBoolean("is_author_digged", false);
         String uid = "";
         String secUid = "";
         JSONObject user = c.optJSONObject("user");

@@ -39,6 +39,7 @@ import com.android.douyin.tv.App;
 import com.android.douyin.tv.model.Aweme;
 import com.android.douyin.tv.ui.widget.FocusScrollView;
 import com.android.douyin.tv.ui.widget.LoadMoreFoot;
+import com.android.douyin.tv.ui.widget.ProfileHeader;
 import com.android.douyin.tv.util.Async;
 import com.android.douyin.tv.util.Diag;
 import com.android.douyin.tv.util.PlayProbe;
@@ -800,56 +801,17 @@ public class VideoPage extends FrameLayout {
         Context c = getContext();
         creatorBody.removeAllViews();
         Aweme a = item;
-        // 加载态先按 feed 自带的粉丝数把这一行占住，接口慢或被风控时也不空着
-        String stats = a != null && a.authorFollowerCount > 0
-                ? "粉丝 " + Ui.count(a.authorFollowerCount) : "";
-        creatorBody.addView(creatorHeader(c, a == null ? "" : a.authorName,
-                a == null ? "" : a.authorAvatar, stats, "", ""),
-                Ui.margin(-1, -2, Ui.dp(c, 22), Ui.dp(c, 18), Ui.dp(c, 22), 0));
+        // 加载态先按 feed 自带的作者信息占住头部，接口慢或被风控时也不空着
+        ProfileHeader header = new ProfileHeader(c);
+        header.bind(a == null ? "" : a.authorName, a == null ? "" : a.authorAvatar, "",
+                "", -1, -1, a != null && a.authorFollowerCount > 0 ? a.authorFollowerCount : -1,
+                "", "", "");
+        creatorBody.addView(header, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 14)));
         DouyinLoader bar = new DouyinLoader(c);
         LinearLayout.LayoutParams bp = Ui.lpm(Ui.dp(c, 30), Ui.dp(c, 30));
         bp.gravity = Gravity.CENTER_HORIZONTAL;
         bp.topMargin = Ui.dp(c, 10);
         creatorBody.addView(bar, bp);
-    }
-
-    private LinearLayout creatorHeader(Context c, String name, String avatar,
-                                       String stats, String signature, String secUid) {
-        LinearLayout col = Ui.column(c);
-        LinearLayout row = Ui.row(c);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        com.android.douyin.tv.ui.widget.RoundFrame box = com.android.douyin.tv.ui.widget.RoundFrame.circle(c);
-        box.setBackgroundColor(0xFF2A2A2E);
-        android.widget.ImageView iv = new android.widget.ImageView(c);
-        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        box.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-        int av = Ui.dp(c, 62);
-        row.addView(box, Ui.margin(av, av, 0, 0, Ui.dp(c, 14), 0));
-        if (avatar != null && !avatar.isEmpty()) com.android.douyin.tv.util.Images.load(avatar, iv, av, 0);
-        LinearLayout info = Ui.column(c);
-        TextView nick = Ui.bold(c, name == null || name.isEmpty() ? "抖音创作者" : name, 17, Ui.TEXT);
-        nick.setSingleLine(true);
-        nick.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        info.addView(nick, Ui.lp(-1, -2));
-        if (secUid != null && !secUid.isEmpty()) {
-            TextView sid = Ui.text(c, "@" + secUid, 11, Ui.TEXT_3, false);
-            sid.setSingleLine(true);
-            sid.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            info.addView(sid, Ui.margin(-1, -2, 0, Ui.dp(c, 3), 0, 0));
-        }
-        row.addView(info, Ui.lp(0, -2, 1f));
-        col.addView(row, Ui.lp(-1, -2));
-        if (stats != null && !stats.isEmpty()) {
-            TextView s = Ui.text(c, stats, 12, Ui.TEXT_2, false);
-            col.addView(s, Ui.margin(-1, -2, 0, Ui.dp(c, 10), 0, 0));
-        }
-        if (signature != null && !signature.isEmpty()) {
-            TextView sg = Ui.text(c, signature, 12, Ui.TEXT_3, false);
-            sg.setMaxLines(3);
-            sg.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            col.addView(sg, Ui.margin(-1, -2, 0, Ui.dp(c, 8), 0, 0));
-        }
-        return col;
     }
 
     /** 创作者面板和作者主页是同一组接口，缓存也共用一份（见 ProfileCache）。 */
@@ -933,19 +895,15 @@ public class VideoPage extends FrameLayout {
             String avatar = p != null && p.avatar != null && !p.avatar.isEmpty() ? p.avatar
                     : (sample != null && !sample.authorAvatar.isEmpty() ? sample.authorAvatar
                     : (cur == null ? "" : cur.authorAvatar));
-            String stats;
-            if (p != null) {
-                stats = "作品 " + Ui.count(p.awemes) + " · 粉丝 " + Ui.count(p.followers)
-                        + " · 获赞 " + Ui.count(p.likes);
-            } else {
-                // 只有粉丝数能就地拿到：宁可少一行数字，也不让整行空着
-                long fans = sample != null ? sample.authorFollowerCount
-                        : (cur == null ? 0L : cur.authorFollowerCount);
-                stats = fans > 0 ? "粉丝 " + Ui.count(fans) : "";
-            }
-            creatorBody.addView(creatorHeader(c, name, avatar, stats,
-                    p == null ? "" : p.signature, p == null ? secUid : p.secUid),
-                    Ui.margin(-1, -2, Ui.dp(c, 22), Ui.dp(c, 18), Ui.dp(c, 22), Ui.dp(c, 14)));
+            // 资料没拿到时只有粉丝数能就地拿到；拿不到就传负数让位显示占位横线
+            long fans = p != null ? p.followers
+                    : (sample != null ? sample.authorFollowerCount : (cur == null ? 0L : cur.authorFollowerCount));
+            ProfileHeader header = new ProfileHeader(c);
+            header.bind(name, avatar, p == null ? "" : p.cover, p == null ? "" : p.uniqueId,
+                    p == null ? -1 : p.likes, p == null ? -1 : p.following,
+                    p != null ? p.followers : (fans > 0 ? fans : -1),
+                    p == null ? "" : p.signature, p == null ? "" : p.ip, p == null ? "" : p.gender);
+            creatorBody.addView(header, Ui.lp(-1, -2));
 
             // 分页状态跟着首屏一起更新：后面滚到底就按这个游标继续拉
             creatorPosts.clear();
@@ -1611,7 +1569,7 @@ public class VideoPage extends FrameLayout {
         }
     }
 
-    /** 评论/回复小标签：作者、作者赞过（和上游一致的 9.5sp 圆角小徽章）。 */
+    /** 评论/回复小标签：作者徽章（和上游一致的 9.5sp 圆角小徽章）。 */
     private static TextView tagBadge(Context c, String text, int bgColor, int fgColor) {
         TextView tv = Ui.text(c, text, 9.5f, fgColor, true);
         tv.setBackground(Ui.round(c, bgColor, 4));
@@ -1685,10 +1643,10 @@ public class VideoPage extends FrameLayout {
             text.addView(body);
         }
         if (hasImages) {
-            // 评论配图：84dp 方图、每行最多 3 张，最多 9 张
+            // 评论配图：90dp 方图、每行最多 3 张，最多 9 张（恰好塞进 380dp 侧栏正文宽度）
             LinearLayout imgWrap = Ui.column(c);
             imgWrap.setPadding(0, Ui.dp(c, 6), 0, 0);
-            int sz = Ui.dp(c, 84), gap = Ui.dp(c, 5);
+            int sz = Ui.dp(c, 90), gap = Ui.dp(c, 5);
             LinearLayout imgRow = null;
             for (int i = 0; i < ci.images.size(); i++) {
                 if (i % 3 == 0) {
@@ -1710,7 +1668,7 @@ public class VideoPage extends FrameLayout {
             text.addView(imgWrap);
         }
 
-        // 底部一行：时间 · 地区 [作者赞过]，右边是点赞数
+        // 底部一行：时间 · 地区，右边是点赞数
         LinearLayout metaRow = Ui.row(c);
         metaRow.setGravity(Gravity.CENTER_VERTICAL);
         StringBuilder meta = new StringBuilder();
@@ -1720,15 +1678,12 @@ public class VideoPage extends FrameLayout {
             if (meta.length() > 0) meta.append(" · ");
             meta.append(ci.ipLabel);
         }
-        TextView metaView = Ui.text(c, meta.toString(), 12f, 0x77FFFFFF, false);
-        metaView.setSingleLine(true);
-        metaView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        metaView.setPadding(0, Ui.dp(c, 6), 0, 0);
-        metaRow.addView(metaView, Ui.lpm(-2, -2));
-        if (ci.authorDigged) {
-            LinearLayout.LayoutParams bp = Ui.lpm(-2, -2);
-            bp.leftMargin = Ui.dp(c, 6);
-            metaRow.addView(tagBadge(c, "作者赞过", 0x26FF4D6D, 0xFFFF859D), bp);
+        if (meta.length() > 0 || ci.digg > 0) {
+            TextView metaView = Ui.text(c, meta.toString(), 12f, 0x77FFFFFF, false);
+            metaView.setSingleLine(true);
+            metaView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            metaView.setPadding(0, Ui.dp(c, 6), 0, 0);
+            metaRow.addView(metaView, Ui.lpm(-2, -2));
         }
         metaRow.addView(new View(c), Ui.lp(0, 1, 1f));
         if (ci.digg > 0) {
