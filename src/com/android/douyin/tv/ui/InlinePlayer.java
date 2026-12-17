@@ -27,6 +27,7 @@ public class InlinePlayer extends FrameLayout {
     }
 
     private final FeedView feed;
+    private FrameLayout back;
     private Listener listener;
     private Pager pager;
     private boolean loadingMore;
@@ -50,8 +51,20 @@ public class InlinePlayer extends FrameLayout {
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         // 左上角返回：样式与「创作者作品」子列表共用 TopBack，不再各写一套
-        FrameLayout back = TopBack.create(c, this::close);
+        back = TopBack.create(c, this::close);
         addView(back, TopBack.place(c, 14, 12));
+    }
+
+    /** 顶部菜单保留时，返回钮下移，避免被顶栏盖住。 */
+    public void setBackTopDp(int topDp) {
+        if (back == null) return;
+        android.view.ViewGroup.LayoutParams lp = back.getLayoutParams();
+        if (lp instanceof FrameLayout.LayoutParams
+                && ((FrameLayout.LayoutParams) lp).topMargin != Ui.dp(getContext(), topDp)) {
+            FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) lp;
+            flp.topMargin = Ui.dp(getContext(), topDp);
+            back.setLayoutParams(flp);
+        }
     }
 
     public void setListener(Listener l) {

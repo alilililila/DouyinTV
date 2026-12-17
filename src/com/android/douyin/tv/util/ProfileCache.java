@@ -84,6 +84,51 @@ public final class ProfileCache {
         MISSED.put(secUid, System.currentTimeMillis());
     }
 
+    public interface Loaded {
+        void onLoaded(String secUid, UserProfile profile, DouyinApi.AwemePage page);
+    }
+
+    /** 作者资料 + 首屏作品统一加载：缓存命中/半份先回调，缺的再补一次请求；调用方自行判断页面是否还在。 */
+    public static void fetch(final String secUid, final Loaded cb) {
+        if (secUid == null || secUid.isEmpty() || cb == null) return;
+        final Entry cached = get(secUid);
+        if (cached != null) {
+            cb.onLoaded(secUid, cached.profile, cached.page);
+            if (cached.complete()) return;
+        }
+        if (recentlyMissed(secUid)) {
+            if (cached == null) cb.onLoaded(secUid, null, null);
+            return;
+        }
+        final UserProfile known = cached == null ? null : cached.profile;
+        final DouyinApi.AwemePage knownPage = cached == null ? null : cached.page;
+        Async.run(() -> {
+            UserProfile p = known;
+            DouyinApi.AwemePage page = knownPage;
+            if (p == null) {
+                try {
+                    p = com.android.douyin.tv.App.get().api().profile(secUid);
+                } catch (Exception ignored) {
+                }
+            }
+            if (page == null) {
+                try {
+                    page = com.android.douyin.tv.App.get().api().postPage(secUid, 0);
+                } catch (Exception ignored) {
+                }
+            }
+            return new Object[]{p, page};
+        }, (value, error) -> {
+            UserProfile p = value == null ? null : (UserProfile) value[0];
+            DouyinApi.AwemePage page = value == null ? null : (DouyinApi.AwemePage) value[1];
+            if (value != null) {
+                put(secUid, p, page);
+                if (p == null && page == null) markMiss(secUid);
+            }
+            cb.onLoaded(secUid, p, page);
+        });
+    }
+
     /** 刚刚失败过（风控/断网），这段时间内改成本地兜底渲染，不再打请求。 */
     public static synchronized boolean recentlyMissed(String secUid) {
         if (secUid == null || secUid.isEmpty()) return false;

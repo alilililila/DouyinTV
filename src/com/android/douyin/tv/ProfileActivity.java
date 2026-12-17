@@ -254,7 +254,6 @@ public class ProfileActivity extends Activity {
         sv.setClipToPadding(false);
         sv.addView(col, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        Ui.enter(col, 0, 12, 200);
 
         LinearLayout top = Ui.row(this);
         final TextView back = Ui.action(this, "返回", IconView.BACK, false);

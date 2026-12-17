@@ -288,7 +288,6 @@ public class LoginActivity extends Activity {
         FrameLayout.LayoutParams rowLp = new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER);
         rowLp.topMargin = Ui.dp(this, narrow ? 20 : compact ? 28 : 36);
         root.addView(row, rowLp);
-        Ui.enter(row, 0, 14, 220);
         return root;
     }
 

@@ -833,56 +833,9 @@ public class VideoPage extends FrameLayout {
 
     /** 创作者面板和作者主页是同一组接口，缓存也共用一份（见 ProfileCache）。 */
     private void loadCreator(final String secUid) {
-        com.android.douyin.tv.util.ProfileCache.Entry cached =
-                com.android.douyin.tv.util.ProfileCache.get(secUid);
-        if (cached != null && cached.complete()) {
-            renderCreator(secUid, cached.profile, cached.page);
-            return;
-        }
-        // 缓存里只有一半（上次另一个接口被风控挡了）：先把有的那半铺上去，别让面板空着等，
-        // 缺的那半再单独补一次，不然这 10 分钟内怎么点都是残缺的。
-        if (cached != null) renderCreator(secUid, cached.profile, cached.page);
-        if (com.android.douyin.tv.util.ProfileCache.recentlyMissed(secUid)) {
-            // 刚被风控过：直接用本地那份作者信息渲染，别接着打接口
-            if (cached == null) renderCreator(secUid, null, null);
-            return;
-        }
-        final com.android.douyin.tv.model.UserProfile known =
-                cached == null ? null : cached.profile;
-        final com.android.douyin.tv.net.DouyinApi.AwemePage knownPage =
-                cached == null ? null : cached.page;
-        Async.run(new Async.Fn<Object[]>() {
-            @Override public Object[] run() throws Exception {
-                // 两个接口各自兜住：资料被风控挡了，作品页照样能用；任一半成功就进缓存，
-                // 下次开面板不再重复请求（粉丝行也就不会整行消失）。已经有的一半直接用缓存的。
-                com.android.douyin.tv.model.UserProfile p = known;
-                com.android.douyin.tv.net.DouyinApi.AwemePage page = knownPage;
-                if (p == null) {
-                    try {
-                        p = App.get().api().profile(secUid);
-                    } catch (Exception ignored) {
-                    }
-                }
-                if (page == null) {
-                    try {
-                        page = App.get().api().postPage(secUid, 0);
-                    } catch (Exception ignored) {
-                    }
-                }
-                return new Object[]{p, page};
-            }
-        }, (value, error) -> {
-            if (!creatorOpen || !secUid.equals(creatorSecUid)) return;
-            if (value != null) {
-                com.android.douyin.tv.util.ProfileCache.put(secUid,
-                        (com.android.douyin.tv.model.UserProfile) value[0],
-                        (com.android.douyin.tv.net.DouyinApi.AwemePage) value[1]);
-                if (value[0] == null && value[1] == null) {
-                    com.android.douyin.tv.util.ProfileCache.markMiss(secUid);
-                }
-            }
-            renderCreator(secUid, value == null ? null : (com.android.douyin.tv.model.UserProfile) value[0],
-                    value == null ? null : (com.android.douyin.tv.net.DouyinApi.AwemePage) value[1]);
+        com.android.douyin.tv.util.ProfileCache.fetch(secUid, (id, p, page) -> {
+            if (!creatorOpen || !id.equals(creatorSecUid)) return;
+            renderCreator(id, p, page);
         });
     }
 

@@ -611,7 +611,6 @@ public class MePage extends ShellPage {
         // 触摸版作品网格撑满屏幕；电视版保留左右留白
         int outGrid = Ui.hasTouch(c) ? -Ui.dp(c, 56) : 0;
         contentHost.addView(box, Ui.margin(-1, -2, outGrid, 0, outGrid, 0));
-        Ui.enter(box, 0, 10, 180);
     }
 
     private List<CardGrid.Card> gridEntries(int tab, List<Aweme> data, int from) {
@@ -669,7 +668,6 @@ public class MePage extends ShellPage {
         com.android.douyin.tv.ui.widget.SettingsCard.buildRows(
                 (Activity) getContext(), list, settingsHost(), settingRowMap);
         contentHost.addView(list, Ui.lp(-1, -2));
-        Ui.enter(list, 0, 10, 180);
     }
 
     /** 设置项生效后的回调：转发给框架 host，再补上「我的」页自己要刷新的部分。 */

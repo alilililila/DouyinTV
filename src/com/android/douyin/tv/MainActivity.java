@@ -12,7 +12,6 @@ import android.view.FocusFinder;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -37,7 +36,6 @@ import com.android.douyin.tv.util.ShareHub;
 import com.android.douyin.tv.util.Store;
 import com.android.douyin.tv.util.Theme;
 
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -195,12 +193,12 @@ public class MainActivity extends Activity implements FeedView.Host {
      * 左上角返回回到原来的页面和位置（不重建 Activity，也就没有横竖屏切换的割裂感）。
      */
     public void playInline(List<Aweme> items, int index) {
-        playInline(items, index, null);
+        playInline(items, index, null, null, false);
     }
 
     /** 同上，pager 非空时（搜索结果这类）快到头会自己补下一页。 */
     public void playInline(List<Aweme> items, int index, com.android.douyin.tv.ui.InlinePlayer.Pager pager) {
-        playInline(items, index, pager, null);
+        playInline(items, index, pager, null, false);
     }
 
     /**
@@ -209,13 +207,32 @@ public class MainActivity extends Activity implements FeedView.Host {
      */
     public void playInline(List<Aweme> items, int index,
                            com.android.douyin.tv.ui.InlinePlayer.Pager pager, View src) {
+        playInline(items, index, pager, src, false);
+    }
+
+    /** 关注页视频：播的时候保留顶部菜单栏，切 tab 时再关掉这层。 */
+    public void playInlineFromFollow(List<Aweme> items, int index,
+                                     com.android.douyin.tv.ui.InlinePlayer.Pager pager, View src) {
+        playInline(items, index, pager, src, true);
+    }
+
+    private void playInline(List<Aweme> items, int index,
+                            com.android.douyin.tv.ui.InlinePlayer.Pager pager, View src, boolean keepDock) {
         if (items == null || items.isEmpty()) return;
         ensureInlinePlayer();
         if (feed != null && !isInlinePlaying()) feed.stop();
         inlinePlayer.setPager(pager);
+        inlinePlayer.setBackTopDp(keepDock ? TOP_BAR_H + 12 : 12);
         inlinePlayer.expandFrom(src);
         inlinePlayer.play(items, index);
-        if (dockHost != null) dockHost.setVisibility(View.GONE);
+        if (dockHost != null) {
+            if (keepDock) {
+                dockHost.setVisibility(View.VISIBLE);
+                dockHost.bringToFront();
+            } else {
+                dockHost.setVisibility(View.GONE);
+            }
+        }
     }
 
     public boolean isInlinePlaying() {
@@ -232,6 +249,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         inlinePlayer = new com.android.douyin.tv.ui.InlinePlayer(this, this);
         inlinePlayer.setListener(() -> {
             if (dockHost != null) dockHost.setVisibility(View.VISIBLE);
+            inlinePlayer.setBackTopDp(12);
             updateDockAppearance(false);
             if (selected == TAB_FEED && feed != null && !feed.items().isEmpty()) feed.play();
             // 不调 pages[selected].onShow()：刚才是同一个页面，数据没变，没必要再拉一次资料
@@ -506,6 +524,7 @@ public class MainActivity extends Activity implements FeedView.Host {
     private void selectTab(int index, boolean enterContent) {
         if (index < 0 || index >= TAB_NAMES.length) return;
         if (switchingTab) return;
+        if (index != selected && isInlinePlaying()) closeInlinePlayer();
         handler.removeCallbacks(startupDockAutoHide);
         switchingTab = true;
         touchChromeHidden = false;
@@ -586,7 +605,6 @@ public class MainActivity extends Activity implements FeedView.Host {
                 pages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
             }
         }
-        if (index != TAB_LIVE) Ui.enter(page, 0, 12, 200);
         page.onShow();
     }
 
@@ -1118,7 +1136,10 @@ public class MainActivity extends Activity implements FeedView.Host {
         if (!inBar) {
             if (selected != TAB_FEED && selected != TAB_LIVE
                     && pages[selected] != null) {
-                pages[selected].onBack();
+                if (pages[selected].onBack()) {
+                    lastBackAt = 0L;
+                    return;
+                }
             }
             openNavigation();
             lastBackAt = 0L;
