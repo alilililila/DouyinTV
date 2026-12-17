@@ -112,7 +112,7 @@ public class ProfileHeader extends LinearLayout {
         }
         body.addView(statsRow);
 
-        bioView = Ui.text(c, "", 13.5f, 0xE6FFFFFF, false);
+        bioView = Ui.text(c, "", 13f, 0xE6FFFFFF, false);
         bioView.setLineSpacing(Ui.dp(c, 3.5f), 1f);
         bioView.setMaxLines(3);
         bioView.setEllipsize(android.text.TextUtils.TruncateAt.END);

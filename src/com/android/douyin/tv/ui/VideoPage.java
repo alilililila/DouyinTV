@@ -566,7 +566,8 @@ public class VideoPage extends FrameLayout {
         LinearLayout box = Ui.column(c);
         // 触屏版贴边铺满，用直角，且不要透明（视频透过面板会花）
         box.setBackground(Ui.round(c, touchUi ? 0xFF161719 : 0xF2161719, touchUi ? 0 : 20));
-        Ui.padding(box, touchUi ? 16 : 26, touchUi ? 10 : 22, touchUi ? 16 : 26, touchUi ? 8 : 18);
+        Ui.padding(box, touchUi ? 16 : 26, touchUi ? (panelCoversScreen() ? 66 : 10) : 22,
+                touchUi ? 16 : 26, touchUi ? 8 : 18);
 
         // 顶部一条：左边是大标题，右边一个关闭
         LinearLayout head = Ui.row(c);
@@ -729,8 +730,8 @@ public class VideoPage extends FrameLayout {
         // 滚到接近底部继续拉该作者的下一页作品
         sv.setOnNearBottom(this::loadMoreCreator);
         creatorBody = Ui.column(c);
-        // 网格要贴边铺满，所以外层不留边，头部自己带内边距
-        Ui.padding(creatorBody, 0, 0, 0, 24);
+        // 网格要贴边铺满，所以外层不留边，头部自己带内边距；满屏侧栏给顶部菜单让位
+        Ui.padding(creatorBody, 0, panelCoversScreen() ? 56 : 0, 0, 24);
         sv.addView(creatorBody, new FrameLayout.LayoutParams(-1, -2));
         creatorPanel.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         int sw = c.getResources().getDisplayMetrics().widthPixels;
@@ -745,6 +746,13 @@ public class VideoPage extends FrameLayout {
         // 触摸设备屏幕不够宽（不足 1000dp）时侧栏直接铺满全屏，正文区不再挤成一条
         if (Ui.hasTouch(c) && sw < Ui.dp(c, 1000)) return sw;
         return Math.min(Ui.dp(c, 380), Math.round(sw * COMMENT_PANEL_RATIO));
+    }
+
+    /** 触摸小屏的侧栏铺满全屏，顶部要给全局菜单栏让出 56dp。 */
+    private boolean panelCoversScreen() {
+        Context c = getContext();
+        int sw = c.getResources().getDisplayMetrics().widthPixels;
+        return Ui.hasTouch(c) && sidePanelWidth() >= sw;
     }
 
     private void openCreatorPanel() {
@@ -1032,7 +1040,7 @@ public class VideoPage extends FrameLayout {
         // 合集动辄几十集：滚到接近底部继续拉下一页
         sv.setOnNearBottom(this::loadMoreMix);
         mixBody = Ui.column(c);
-        Ui.padding(mixBody, 0, 0, 0, 24);
+        Ui.padding(mixBody, 0, panelCoversScreen() ? 56 : 0, 0, 24);
         sv.addView(mixBody, new FrameLayout.LayoutParams(-1, -2));
         mixPanel.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         // 合集面板宽度和评论/创作者面板一致
@@ -1939,7 +1947,10 @@ public class VideoPage extends FrameLayout {
         urlIndex = 0;
         errorBox.setVisibility(GONE);
         handler.removeCallbacks(hideChromeTask);
+        boolean wasImmersive = touchImmersive;
         applyChromeVisibilityNow(Ui.hasTouch(getContext()), false);
+        // 双指放大隐藏菜单后切到下一个视频，菜单和顶部栏一起恢复
+        if (wasImmersive && actions != null) actions.onChromeVisibilityChanged(true);
         hideLoadingSpinner();
         fitMedia(videoW, videoH);
         desc.setText(a == null || a.desc == null ? "" : a.desc.trim());

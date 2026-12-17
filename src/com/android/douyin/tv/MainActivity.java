@@ -66,6 +66,8 @@ public class MainActivity extends Activity implements FeedView.Host {
     private LinearLayout dockPillGroup;
     private boolean dockOpen;
     private boolean streamChromeVisible;
+    /** 触摸版双指放大隐藏全部菜单时，顶部菜单也跟着收起。 */
+    private boolean touchChromeHidden;
     private final FrameLayout[] tabViews = new FrameLayout[TAB_NAMES.length];
     private final TextView[] tabLabels = new TextView[TAB_NAMES.length];
     private final View[] tabLines = new View[TAB_NAMES.length];
@@ -392,8 +394,9 @@ public class MainActivity extends Activity implements FeedView.Host {
     private void updateDockVisibility(boolean animate) {
         if (dockHost == null) return;
         boolean streamTab = isStreamTab(selected);
-        // 触摸版顶栏常驻，不再跟着播放页控制层消失
-        final boolean show = Ui.hasTouch(this) || !streamTab || dockOpen || streamChromeVisible;
+        // 视频流 tab 顶栏默认常驻；触摸版双指放大隐藏菜单时一起收起，单击/切视频后恢复
+        final boolean show = !streamTab
+                || (Ui.hasTouch(this) ? !touchChromeHidden : (dockOpen || streamChromeVisible));
         dockHost.animate().cancel();
         if (!animate) {
             dockHost.setAlpha(show ? 1f : 0f);
@@ -474,6 +477,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         if (switchingTab) return;
         handler.removeCallbacks(startupDockAutoHide);
         switchingTab = true;
+        touchChromeHidden = false;
         try {
             if (index != selected || (index != TAB_FEED && index != TAB_FOLLOW && pages[index] == null)) {
                 selected = index;
@@ -978,23 +982,6 @@ public class MainActivity extends Activity implements FeedView.Host {
         };
     }
 
-    /** 触屏版右侧面板打开时，把顶部菜单也收进左侧画面区，右侧整块让给面板（电视版是悬浮卡片，不动）。 */
-    @Override
-    public void onSidePanelChanged(boolean open) {
-        if (dockHost == null) return;
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dockHost.getLayoutParams();
-        if (lp == null) return;
-        if (open && Ui.hasTouch(this)) {
-            int sw = getResources().getDisplayMetrics().widthPixels;
-            lp.width = Math.round(sw * (1f - com.android.douyin.tv.ui.VideoPage.COMMENT_PANEL_RATIO));
-            lp.gravity = Gravity.TOP | Gravity.LEFT;
-        } else {
-            lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
-            lp.gravity = Gravity.TOP;
-        }
-        dockHost.setLayoutParams(lp);
-    }
-
     @Override
     public void onOpenProfile(Aweme a) {
         if (a == null || a.authorSecUid == null || a.authorSecUid.isEmpty()) {
@@ -1068,6 +1055,12 @@ public class MainActivity extends Activity implements FeedView.Host {
 
     @Override
     public void onChromeVisibilityChanged(boolean visible) {
+        if (Ui.hasTouch(this) && isStreamTab(selected)) {
+            if (touchChromeHidden == !visible) return;
+            touchChromeHidden = !visible;
+            updateDockVisibility(true);
+            return;
+        }
         if (!visible && dockOpen && (isStreamTab(selected))) {
             View cur = getCurrentFocus();
             if (cur == null || !isUnder(dockHost, cur)) {
