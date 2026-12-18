@@ -170,6 +170,10 @@ public class LivePage extends ShellPage implements LiveFeedView.Host {
         if (feed != null) feed.dismissInfoIfOpen(restoreFocus);
     }
 
+    public boolean handleRemoteAction(String key) {
+        return feed != null && feed.handleRemoteAction(key);
+    }
+
     @Override
     public boolean onBack() {
         if (creatorPanel != null && creatorPanel.isOpen()) {
@@ -181,8 +185,7 @@ public class LivePage extends ShellPage implements LiveFeedView.Host {
 
     private void ensureCreatorPanel() {
         if (creatorPanel != null) return;
-        Context c = getContext();
-        creatorPanel = new CreatorPanel(c, new CreatorPanel.Listener() {
+        creatorPanel = CreatorPanel.attach(this, new CreatorPanel.Listener() {
             @Override public void onPick(List<Aweme> posts, int index, View src) {
                 if (!(getContext() instanceof MainActivity) || posts == null || posts.isEmpty()) return;
                 ((MainActivity) getContext()).playInline(posts, index, null, null);
@@ -192,8 +195,6 @@ public class LivePage extends ShellPage implements LiveFeedView.Host {
                 host.onSidePanelChanged(open);
             }
         });
-        addView(creatorPanel, new FrameLayout.LayoutParams(
-                CreatorPanel.panelWidth(c), -1, Gravity.END));
     }
 
     @Override
@@ -203,12 +204,8 @@ public class LivePage extends ShellPage implements LiveFeedView.Host {
             return;
         }
         if (Ui.hasTouch(getContext())) {
-            if (creatorPanel != null && creatorPanel.isOpen() && room.ownerSecUid.equals(creatorPanel.secUid())) {
-                creatorPanel.close();
-                return;
-            }
             ensureCreatorPanel();
-            creatorPanel.open(room.ownerSecUid, room.nick, room.avatar, -1);
+            creatorPanel.toggle(room.ownerSecUid, room.nick, room.avatar, -1);
             return;
         }
         try {

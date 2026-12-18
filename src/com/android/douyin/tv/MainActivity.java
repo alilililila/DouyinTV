@@ -917,6 +917,10 @@ public class MainActivity extends Activity implements FeedView.Host {
             handleBack();
             return;
         }
+        if (selected == TAB_LIVE && pages[TAB_LIVE] instanceof LivePage
+                && ((LivePage) pages[TAB_LIVE]).handleRemoteAction(key)) {
+            return;
+        }
         if (f != null) f.remote(key);
     }
 

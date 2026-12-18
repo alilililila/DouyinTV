@@ -619,10 +619,7 @@ public class FeedView extends FrameLayout {
     }
 
     private static float pinchDistance(MotionEvent e) {
-        if (e.getPointerCount() < 2) return 0f;
-        float dx = e.getX(0) - e.getX(1);
-        float dy = e.getY(0) - e.getY(1);
-        return (float) Math.sqrt(dx * dx + dy * dy);
+        return Ui.pinchDistance(e);
     }
 
     private boolean handleTouch(MotionEvent e) {

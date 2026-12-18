@@ -142,6 +142,14 @@ public final class Ui {
         return new float[]{sl[0] - pl[0], sl[1] - pl[1], sw / (float) pw, sh / (float) ph};
     }
 
+    /** 双指间距：点播/直播共用的双指放大手势。 */
+    public static float pinchDistance(android.view.MotionEvent e) {
+        if (e.getPointerCount() < 2) return 0f;
+        float dx = e.getX(0) - e.getX(1);
+        float dy = e.getY(0) - e.getY(1);
+        return (float) Math.sqrt(dx * dx + dy * dy);
+    }
+
     public static int dp(Context c, float v) {
         float d = sDensity;
         if (d <= 0f) {

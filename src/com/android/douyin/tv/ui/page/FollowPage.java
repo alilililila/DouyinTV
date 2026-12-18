@@ -394,10 +394,6 @@ public class FollowPage extends ShellPage {
             } catch (Throwable ignored) {}
             return;
         }
-        if (creatorPanel != null && creatorPanel.isOpen() && f.secUid.equals(creatorPanel.secUid())) {
-            creatorPanel.close();
-            return;
-        }
         openCreatorPanel(f);
     }
 
@@ -488,8 +484,7 @@ public class FollowPage extends ShellPage {
     /** 直接复用视频页的创作者侧栏，点作品走主界面的页内播放层。 */
     private void ensureCreatorPanel() {
         if (creatorPanel != null) return;
-        Context c = getContext();
-        creatorPanel = new CreatorPanel(c, new CreatorPanel.Listener() {
+        creatorPanel = CreatorPanel.attach(this, new CreatorPanel.Listener() {
             @Override public void onPick(List<Aweme> posts, int index, View src) {
                 if (!(getContext() instanceof MainActivity)) return;
                 ((MainActivity) getContext()).playInlineFromCreator(posts, index, src);
@@ -499,14 +494,11 @@ public class FollowPage extends ShellPage {
                 host.onSidePanelChanged(open);
             }
         });
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
-                CreatorPanel.panelWidth(c), -1, Gravity.END);
-        addView(creatorPanel, plp);
     }
 
     private void openCreatorPanel(Friend f) {
         ensureCreatorPanel();
-        creatorPanel.open(f.secUid, f.name, f.avatar, -1);
+        creatorPanel.toggle(f.secUid, f.name, f.avatar, -1);
     }
 
     /** 关注视频翻页：接口没有游标，用已见 id 去重，一次拿不到新内容就停。 */

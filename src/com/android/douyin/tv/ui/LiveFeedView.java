@@ -116,6 +116,54 @@ public class LiveFeedView extends android.widget.FrameLayout {
         for (LivePageView p : pages) p.applyDanmakuSettings();
     }
 
+    public void refreshAudioGainSettings() {
+        for (LivePageView p : pages) p.applyAudioGainSettings();
+    }
+
+    /** 手机遥控器在直播页的动作（上游 v2.0.5 同款）：方向切直播间，OK 暂停，菜单开播放设置。 */
+    public boolean handleRemoteAction(String key) {
+        if (key == null) return false;
+        LivePageView cur = pages[curSlot];
+        switch (key) {
+            case "up":
+                if (index <= 0 && host != null) host.onTabStep(-1);
+                else navigate(index - 1, -1);
+                return true;
+            case "down":
+                navigate(index + 1, 1);
+                return true;
+            case "left":
+                return true;
+            case "right":
+                if (cur != null) cur.revealControls();
+                return true;
+            case "ok":
+            case "playpause":
+                togglePlay();
+                return true;
+            case "danmaku":
+                if (cur != null) cur.toggleDanmaku();
+                return true;
+            case "menu":
+                openPlaybackSettings(0);
+                return true;
+            case "like":
+                flash("直播暂不支持遥控点赞");
+                return true;
+            case "collect":
+                flash("直播暂不支持遥控收藏");
+                return true;
+            case "comments":
+                flash("直播暂不支持遥控发评论");
+                return true;
+            case "follow":
+                flash("直播暂不支持遥控关注");
+                return true;
+            default:
+                return false;
+        }
+    }
+
     public List<LiveRoom> rooms() {
         return rooms;
     }
@@ -319,13 +367,6 @@ public class LiveFeedView extends android.widget.FrameLayout {
         for (LivePageView p : pages) p.release();
     }
 
-    private static float pinchDistance(MotionEvent e) {
-        if (e.getPointerCount() < 2) return 0f;
-        float dx = e.getX(0) - e.getX(1);
-        float dy = e.getY(0) - e.getY(1);
-        return (float) Math.sqrt(dx * dx + dy * dy);
-    }
-
     private boolean handleTouch(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -333,7 +374,7 @@ public class LiveFeedView extends android.widget.FrameLayout {
                     removeCallbacks(tapToggle);
                     tapCandidate = false;
                     pinchHid = false;
-                    pinchStartDist = pinchDistance(e);
+                    pinchStartDist = Ui.pinchDistance(e);
                 }
                 return true;
             case MotionEvent.ACTION_POINTER_UP:
@@ -350,8 +391,8 @@ public class LiveFeedView extends android.widget.FrameLayout {
             case MotionEvent.ACTION_MOVE:
                 // 双指放大：两指张开隐藏所有菜单，只剩直播画面（和点播页一致）
                 if (e.getPointerCount() >= 2) {
-                    if (pinchStartDist <= 0f) pinchStartDist = pinchDistance(e);
-                    float d = pinchDistance(e);
+                    if (pinchStartDist <= 0f) pinchStartDist = Ui.pinchDistance(e);
+                    float d = Ui.pinchDistance(e);
                     if (!pinchHid && pinchStartDist > 0f && d > pinchStartDist * 1.25f) {
                         pinchHid = true;
                         pages[curSlot].hideInfoByPinch();
@@ -472,9 +513,15 @@ public class LiveFeedView extends android.widget.FrameLayout {
         final int curQ = Math.max(0, java.util.Arrays.asList(qKeys).indexOf(com.android.douyin.tv.App.get().store().liveQuality()));
         final String[] protos = {"HLS 优先", "FLV 优先"};
         final int curP = Math.max(0, Math.min(1, com.android.douyin.tv.App.get().store().liveProtocol()));
+        final String[] gainLabels = {"关闭（0dB）", "+6dB", "+9dB", "+12dB"};
+        final int[] gainValues = {0, 6, 9, 12};
+        int curGainIdx = 0;
+        for (int i = 0; i < gainValues.length; i++) if (gainValues[i] == com.android.douyin.tv.App.get().store().liveAudioGainDb()) curGainIdx = i;
+        final int curGain = curGainIdx;
         String[] rows = {
                 "直播清晰度\t" + qLabels[curQ],
                 "拉流协议\t" + protos[curP],
+                "音量增强\t" + gainLabels[curGain],
                 "弹幕设置\t" + (DanmakuView.enabled() ? "已开启" : "已关闭"),
                 "重连当前直播"
         };
@@ -499,9 +546,18 @@ public class LiveFeedView extends android.widget.FrameLayout {
                                     openPlaybackSettings(1);
                                 }, () -> openPlaybackSettings(1));
                     } else if (idx == 2) {
+                        com.android.douyin.tv.ui.widget.TvDialog.options(act, "直播音量增强", null,
+                                gainLabels, curGain, curGain, null, k -> {
+                                    if (k != curGain) {
+                                        com.android.douyin.tv.App.get().store().setLiveAudioGainDb(gainValues[k]);
+                                        refreshAudioGainSettings();
+                                    }
+                                    openPlaybackSettings(2);
+                                }, () -> openPlaybackSettings(2));
+                    } else if (idx == 3) {
                         PlayerOverlays.openDanmakuSettings(act, null,
                                 LiveFeedView.this::refreshDanmakuSettings,
-                                () -> openPlaybackSettings(2));
+                                () -> openPlaybackSettings(3));
                     } else {
                         pages[curSlot].reloadStream();
                         flash("正在重连直播…");

@@ -413,6 +413,16 @@ public final class Store {
         prefs.edit().putInt("live_protocol_v2", mode).apply();
     }
 
+    /** 直播音量增强（dB）：上游默认 +6dB，与短视频响度对齐。 */
+    public int liveAudioGainDb() {
+        int v = prefs.getInt("live_audio_gain_db", 6);
+        return (v == 0 || v == 6 || v == 9 || v == 12) ? v : 6;
+    }
+
+    public void setLiveAudioGainDb(int db) {
+        prefs.edit().putInt("live_audio_gain_db", db).apply();
+    }
+
     private String feedAccountKey() {
         String name = lastAccountName();
         return name == null || name.isEmpty() ? "anon" : name;

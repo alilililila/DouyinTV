@@ -82,6 +82,9 @@ public class LivePageView extends FrameLayout {
     private boolean touchImmersive;
     private final LinearLayout rightRail;
     private boolean danmakuVisible = true;
+    private android.media.audiofx.LoudnessEnhancer loudnessEnhancer;
+    private int loudnessSessionId;
+    private int loudnessGainDb = -1;
     private final List<Ui.IconButton> controlButtons = new ArrayList<>();
     private final View bottomShade;
     private Actions actions;
@@ -335,6 +338,10 @@ public class LivePageView extends FrameLayout {
     }
 
     /** 触屏版：直播弹幕的显示开关（关闭时按钮变暗表示当前是关的）。 */
+    public void toggleDanmaku() {
+        toggleDanmakuVisible();
+    }
+
     private void toggleDanmakuVisible() {
         danmakuVisible = !danmakuVisible;
         danmaku.setVisibility(danmakuVisible ? VISIBLE : GONE);
@@ -499,18 +506,7 @@ public class LivePageView extends FrameLayout {
         if (!touchUi || touchImmersive) return;
         touchImmersive = true;
         handler.removeCallbacks(hideInfo);
-        boolean wasVisible = infoVisible;
-        infoVisible = false;
-        setControlsFocusable(false);
-        for (View v : chromeViews()) {
-            v.animate().cancel();
-            v.setAlpha(0f);
-            v.setVisibility(INVISIBLE);
-        }
-        centerToggle.animate().cancel();
-        centerToggle.setAlpha(0f);
-        centerToggle.setVisibility(INVISIBLE);
-        if (wasVisible && actions != null) actions.onChromeVisibilityChanged(false);
+        applyInfoVisibilityNow(false, true);
     }
 
     /** 按确认键唤出控制层，默认聚焦中间的播放/暂停按钮。 */
@@ -774,6 +770,7 @@ public class LivePageView extends FrameLayout {
                         handler.removeCallbacks(bufferStallTimeout);
                         if (renderedFirstFrame) hideLoadingSpinner();
                         fitVideo(exo.getVideoSize());
+                        applyAudioGainSettings();
                     } else if (playbackState == Player.STATE_ENDED) {
                         if (!wantPlay) return;
                         advanceStreamAsync(gen);
@@ -786,6 +783,12 @@ public class LivePageView extends FrameLayout {
                         handler.removeCallbacks(bufferStallTimeout);
                         if (renderedFirstFrame) hideLoadingSpinner();
                     }
+                }
+
+                @Override public void onAudioSessionIdChanged(int audioSessionId) {
+                    if (player != exo || released) return;
+                    if (loudnessGainDb < 0) applyAudioGainSettings();
+                    else applyAudioGain(audioSessionId);
                 }
 
                 @Override public void onVideoSizeChanged(VideoSize videoSize) {
@@ -1022,6 +1025,7 @@ public class LivePageView extends FrameLayout {
         prepared = false;
         renderedFirstFrame = false;
         pauseAt = 0L;
+        releaseLoudnessEnhancer();
         if (player != null) {
             try { player.clearVideoTextureView(surface); } catch (Throwable ignored) {}
             try { player.stop(); } catch (Throwable ignored) {}
@@ -1029,6 +1033,39 @@ public class LivePageView extends FrameLayout {
             player = null;
         }
         if (surface != null) surface.setAlpha(0f);
+    }
+
+    public void applyAudioGainSettings() {
+        loudnessGainDb = App.get() != null ? App.get().store().liveAudioGainDb() : 0;
+        if (player != null) applyAudioGain(player.getAudioSessionId());
+    }
+
+    private void applyAudioGain(int sessionId) {
+        if (sessionId == 0) return;
+        if (loudnessEnhancer != null && loudnessSessionId != sessionId) releaseLoudnessEnhancer();
+        if (loudnessGainDb <= 0) {
+            releaseLoudnessEnhancer();
+            return;
+        }
+        try {
+            if (loudnessEnhancer == null) {
+                loudnessEnhancer = new android.media.audiofx.LoudnessEnhancer(sessionId);
+                loudnessSessionId = sessionId;
+            }
+            loudnessEnhancer.setTargetGain(loudnessGainDb * 100);
+            loudnessEnhancer.setEnabled(true);
+        } catch (Throwable t) {
+            releaseLoudnessEnhancer();
+        }
+    }
+
+    private void releaseLoudnessEnhancer() {
+        if (loudnessEnhancer != null) {
+            try { loudnessEnhancer.setEnabled(false); } catch (Throwable ignored) {}
+            try { loudnessEnhancer.release(); } catch (Throwable ignored) {}
+            loudnessEnhancer = null;
+        }
+        loudnessSessionId = 0;
     }
 
     public boolean hasRenderedFrame() {

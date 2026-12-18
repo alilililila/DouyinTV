@@ -68,12 +68,22 @@ public class CreatorPanel extends FrameLayout {
         return VideoPage.sidePanelWidth(c);
     }
 
-    public boolean isOpen() {
-        return open;
+    /** 页面挂载创作者侧栏：统一创建、布局和宽度。 */
+    public static CreatorPanel attach(FrameLayout host, Listener listener) {
+        CreatorPanel p = new CreatorPanel(host.getContext(), listener);
+        host.addView(p, new FrameLayout.LayoutParams(
+                panelWidth(host.getContext()), -1, Gravity.END));
+        return p;
     }
 
-    public String secUid() {
-        return secUid;
+    /** 打开指定创作者；已打开同一个则收起。 */
+    public void toggle(String id, String name, String avatar, long fans) {
+        if (open && id != null && id.equals(secUid)) close();
+        else open(id, name, avatar, fans);
+    }
+
+    public boolean isOpen() {
+        return open;
     }
 
     public void open(String id, String name, String avatar, long fans) {
