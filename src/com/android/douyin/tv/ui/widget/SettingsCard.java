@@ -172,6 +172,29 @@ public final class SettingsCard {
                                         () -> App.get().store().imagesInFeed() ? "开启" : "关闭");
                             });
                 });
+        addSettingRow(parent, rows, "filter_portrait", "过滤竖屏",
+                () -> App.get().store().filterPortrait() ? "开启" : "关闭", row -> {
+                    boolean on = App.get().store().filterPortrait();
+                    TvDialog.choose(act, "过滤竖屏",
+                            "开启后推荐与关注流里会过滤掉竖屏视频，默认关闭",
+                            new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
+                                App.get().store().setFilterPortrait(idx == 0);
+                                host.refreshFeedSources();
+                                refreshSettingsValue(row,
+                                        () -> App.get().store().filterPortrait() ? "开启" : "关闭");
+                            });
+                });
+        addSettingRow(parent, rows, "bg_play", "后台播放",
+                () -> App.get().store().backgroundPlay() ? "开启" : "关闭", row -> {
+                    boolean on = App.get().store().backgroundPlay();
+                    TvDialog.choose(act, "后台播放",
+                            "开启后切到后台或返回桌面继续播放声音，默认关闭",
+                            new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
+                                App.get().store().setBackgroundPlay(idx == 0);
+                                refreshSettingsValue(row,
+                                        () -> App.get().store().backgroundPlay() ? "开启" : "关闭");
+                            });
+                });
 
         addSectionTitle(parent, "弹幕");
         addSettingRow(parent, rows, "dm_on", "弹幕显示",

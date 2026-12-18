@@ -53,7 +53,7 @@ public class CreatorPanel extends FrameLayout {
         super(c);
         this.listener = listener;
         setVisibility(GONE);
-        setBackgroundColor(Ui.hasTouch(c) ? 0xFF161719 : 0xF2161719);
+        setBackgroundColor(panelBackground(c));
         FocusScrollView sv = new FocusScrollView(c);
         sv.setFillViewport(true);
         sv.setVerticalScrollBarEnabled(false);
@@ -66,6 +66,10 @@ public class CreatorPanel extends FrameLayout {
 
     public static int panelWidth(Context c) {
         return VideoPage.sidePanelWidth(c);
+    }
+
+    public static int panelBackground(Context c) {
+        return Ui.hasTouch(c) ? 0xFF161719 : 0xF2161719;
     }
 
     /** 页面挂载创作者侧栏：统一创建、布局和宽度。 */
@@ -174,6 +178,7 @@ public class CreatorPanel extends FrameLayout {
         Context c = getContext();
         body.removeAllViews();
         ProfileHeader header = new ProfileHeader(c);
+        header.setLoadingBackground(panelBackground(c));
         header.bind(fallbackName, fallbackAvatar, "", "", -1, -1, fallbackFans,
                 "", "", "");
         body.addView(header, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 14)));

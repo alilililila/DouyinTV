@@ -371,7 +371,7 @@ public class ProfileActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (inlinePlayer != null) inlinePlayer.pause();
+        if (inlinePlayer != null && !App.get().store().backgroundPlay()) inlinePlayer.pause();
     }
 
     @Override

@@ -347,6 +347,24 @@ public final class Store {
         prefs.edit().putBoolean("img_feed", value).apply();
     }
 
+    /** 播放流（推荐/关注）过滤竖屏视频，默认关闭。 */
+    public boolean filterPortrait() {
+        return prefs.getBoolean("filter_portrait", false);
+    }
+
+    public void setFilterPortrait(boolean value) {
+        prefs.edit().putBoolean("filter_portrait", value).apply();
+    }
+
+    /** 退到后台继续播放，默认关闭。 */
+    public boolean backgroundPlay() {
+        return prefs.getBoolean("background_play", false);
+    }
+
+    public void setBackgroundPlay(boolean value) {
+        prefs.edit().putBoolean("background_play", value).apply();
+    }
+
     /** 是否把电视端看过的视频上报给抖音（history/write）。默认开启：上报后同题材重复推送明显变少。 */
     public boolean syncWatchHistory() {
         return prefs.getBoolean("sync_history", true);

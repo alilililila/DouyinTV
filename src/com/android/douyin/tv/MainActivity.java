@@ -1287,8 +1287,13 @@ public class MainActivity extends Activity implements FeedView.Host {
         super.onPause();
         resumed = false;
         backDown = false;
-        if (isInlinePlaying()) inlinePlayer.pause();
-        if (selected == TAB_FEED && feed != null) feed.stop();
+        if (!App.get().store().backgroundPlay()) {
+            if (isInlinePlaying()) inlinePlayer.pause();
+            if (selected == TAB_FEED && feed != null) feed.stop();
+            if (selected == TAB_LIVE && pages[TAB_LIVE] instanceof LivePage) {
+                ((LivePage) pages[TAB_LIVE]).stopPlayback();
+            }
+        }
         if (!isStreamTab(selected) && pages[selected] != null) pages[selected].onHide();
     }
 

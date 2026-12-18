@@ -576,9 +576,11 @@ public final class DouyinApi {
             Set<String> responseIds = new HashSet<>();
             // 设置里打开「播放流显示图文」才收图文；默认仍然只要视频，列表更紧凑也省得白占一条
             final boolean keepImages = com.android.douyin.tv.App.get().store().imagesInFeed();
+            final boolean filterPortrait = com.android.douyin.tv.App.get().store().filterPortrait();
             for (Aweme a : Aweme.list(arr)) {
                 boolean imagePost = a.images && keepImages && !a.imageUrls.isEmpty();
                 if (!imagePost && (!a.playable() || a.images)) continue;
+                if (!imagePost && filterPortrait && isPortraitVideo(a)) continue;
                 if (responseIds.add(a.id)) playable.add(a);
                 if (!batchSeen.add(a.id) || (excludeIds != null && excludeIds.contains(a.id))) {
                     filteredDup++;
@@ -602,6 +604,11 @@ public final class DouyinApi {
         return liveList("/webcast/feed/", count, true);
     }
 
+    /** 播放流过滤竖屏用：宽高比明确为竖向的才算，拿不到尺寸的不误杀。 */
+    private static boolean isPortraitVideo(Aweme a) {
+        return a != null && a.videoWidth > 0 && a.videoHeight > a.videoWidth;
+    }
+
     /** 关注流最近一次探测的细节，界面上出错时直接带出来，省得只能看日志。 */
     public volatile String lastFollowDebug = "";
 
@@ -614,6 +621,7 @@ public final class DouyinApi {
         lastFollowDebug = "";
         if (!loggedIn()) return Collections.emptyList();
         bootstrap();
+        final boolean filterPortrait = com.android.douyin.tv.App.get().store().filterPortrait();
         StringBuilder log = new StringBuilder();
         String[] modes = {"argus", "plain", "authed"};
         List<Aweme> noUrlFallback = Collections.emptyList();
@@ -635,6 +643,7 @@ public final class DouyinApi {
                     if (com.android.douyin.tv.App.get().store().imagesInFeed() && !a.imageUrls.isEmpty()) out.add(a);
                     continue;
                 }
+                if (filterPortrait && isPortraitVideo(a)) continue;
                 if (a.playable()) {
                     playable++;
                     out.add(a);

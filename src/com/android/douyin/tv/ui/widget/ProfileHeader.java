@@ -35,6 +35,8 @@ public class ProfileHeader extends LinearLayout {
     private final TextView[] statNums = new TextView[3];
     private final LinearLayout tagRow;
     private final LinearLayout idRow;
+    private final View scrim;
+    private final RoundFrame sheet;
 
     public ProfileHeader(Context c) {
         super(c);
@@ -49,7 +51,7 @@ public class ProfileHeader extends LinearLayout {
         coverView = new ImageView(c);
         coverView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         coverBox.addView(coverView, new FrameLayout.LayoutParams(-1, coverH));
-        View scrim = new View(c);
+        scrim = new View(c);
         // 只在底部压一点淡黑，保证白字看得清，又不遮住背景图
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
                 new int[]{0x80000000, 0x26000000, 0x00000000}));
@@ -96,7 +98,7 @@ public class ProfileHeader extends LinearLayout {
         coverBox.addView(idRow, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         addView(coverBox, new LayoutParams(-1, -2));
 
-        RoundFrame sheet = new RoundFrame(c, 12f);
+        sheet = new RoundFrame(c, 12f);
         sheet.setBackgroundColor(SHEET_BG);
         LinearLayout body = Ui.column(c);
         Ui.padding(body, 18, 18, 18, 14);
@@ -130,6 +132,14 @@ public class ProfileHeader extends LinearLayout {
         LayoutParams sheetLp = new LayoutParams(-1, -2);
         sheetLp.topMargin = -Ui.dp(c, CARD_OVERLAP_DP);
         addView(sheet, sheetLp);
+    }
+
+    /** 加载占位态：封面、资料卡和侧栏统一成同一底色，避免出现三段色。 */
+    public void setLoadingBackground(int color) {
+        coverBox.setBackgroundColor(color);
+        coverView.setVisibility(GONE);
+        scrim.setVisibility(GONE);
+        sheet.setBackgroundColor(color);
     }
 
     /** 放在昵称/抖音号两行右侧的按钮（「我的」页的登录/退出），和文字同一行对齐。 */
