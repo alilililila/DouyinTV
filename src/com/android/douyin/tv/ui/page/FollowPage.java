@@ -408,7 +408,7 @@ public class FollowPage extends ShellPage {
         box.setClickable(true);
         box.setClipChildren(false);
         Ui.padding(box, 8, 8, 8, 8);
-        box.setBackground(Ui.round(c, 0x00000000, 12));
+        box.setBackground(Ui.roundStroke(c, Ui.SURFACE, 14, Ui.SEPARATOR, 1));
 
         RoundFrame av = RoundFrame.circle(c);
         av.setBackgroundColor(live != null ? Ui.VIDEO_ACCENT : Ui.SURFACE);
@@ -432,7 +432,9 @@ public class FollowPage extends ShellPage {
         box.addView(tag, Ui.lp(-2, -2));
 
         box.setOnFocusChangeListener((v, has) -> {
-            box.setBackground(Ui.round(c, has ? 0x1FFFFFFF : 0x00000000, 12));
+            box.setBackground(Ui.roundStroke(c,
+                    has ? 0x26FFFFFF : Ui.SURFACE, 14,
+                    has ? 0x00FFFFFF : Ui.SEPARATOR, has ? 0 : 1));
             av.setRing(has, 0xFFFFFFFF, 1f);
         });
         return box;
@@ -490,7 +492,7 @@ public class FollowPage extends ShellPage {
         creatorPanel = new CreatorPanel(c, new CreatorPanel.Listener() {
             @Override public void onPick(List<Aweme> posts, int index, View src) {
                 if (!(getContext() instanceof MainActivity)) return;
-                ((MainActivity) getContext()).playInline(posts, index, null, src);
+                ((MainActivity) getContext()).playInline(posts, index, null, null);
             }
 
             @Override public void onOpenChanged(boolean open) {

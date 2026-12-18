@@ -221,7 +221,7 @@ public class DanmakuView extends View {
         float pxPerMs = cachedPxPerMs > 0 ? cachedPxPerMs
                 : (getWidth() + Ui.dp(getContext(), 180)) / 8800f * SPEEDS[speedIndex()] * speedBoost;
         float line = lineHeight();
-        float top = topInsetPx + Ui.dp(getContext(), 4);
+        float top = topInsetPx;
         Paint.FontMetrics fm = fill.getFontMetrics();
         for (Iterator<Item> i = items.iterator(); i.hasNext(); ) {
             Item it = i.next();

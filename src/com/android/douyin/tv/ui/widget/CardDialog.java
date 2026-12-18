@@ -39,7 +39,7 @@ final class CardDialog {
         box.addView(icon, new FrameLayout.LayoutParams(Ui.dp(a, 18), Ui.dp(a, 18), Gravity.CENTER));
         final Runnable paint = () -> {
             boolean focused = box.hasFocus();
-            box.setBackground(focused ? Ui.round(a, Ui.ACCENT, 17) : Ui.round(a, Ui.FILL_2, 17));
+            box.setBackground(focused ? Ui.round(a, Ui.ACCENT, 17) : null);
             icon.setColor(focused ? Ui.ON_ACCENT : 0xFFE6E6E6);
         };
         paint.run();

@@ -39,8 +39,8 @@ public class LiveFeedView extends android.widget.FrameLayout {
     private Host host;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
-    private float downX, downY;
-    private boolean tapCandidate;
+    private float downX, downY, pinchStartDist;
+    private boolean tapCandidate, pinchHid;
     private long lastTapAt;
     private boolean swallowOkUp;
     private int consecutiveErrors;
@@ -319,22 +319,63 @@ public class LiveFeedView extends android.widget.FrameLayout {
         for (LivePageView p : pages) p.release();
     }
 
+    private static float pinchDistance(MotionEvent e) {
+        if (e.getPointerCount() < 2) return 0f;
+        float dx = e.getX(0) - e.getX(1);
+        float dy = e.getY(0) - e.getY(1);
+        return (float) Math.sqrt(dx * dx + dy * dy);
+    }
+
     private boolean handleTouch(MotionEvent e) {
         switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (e.getPointerCount() >= 2) {
+                    removeCallbacks(tapToggle);
+                    tapCandidate = false;
+                    pinchHid = false;
+                    pinchStartDist = pinchDistance(e);
+                }
+                return true;
+            case MotionEvent.ACTION_POINTER_UP:
+                return true;
             case MotionEvent.ACTION_DOWN:
                 downX = e.getX();
                 downY = e.getY();
                 tapCandidate = true;
+                pinchStartDist = 0f;
+                pinchHid = false;
                 pages[curSlot].showInfo();
                 if (!hasFocus()) requestFocus();
                 return true;
             case MotionEvent.ACTION_MOVE:
+                // 双指放大：两指张开隐藏所有菜单，只剩直播画面（和点播页一致）
+                if (e.getPointerCount() >= 2) {
+                    if (pinchStartDist <= 0f) pinchStartDist = pinchDistance(e);
+                    float d = pinchDistance(e);
+                    if (!pinchHid && pinchStartDist > 0f && d > pinchStartDist * 1.25f) {
+                        pinchHid = true;
+                        pages[curSlot].hideInfoByPinch();
+                    }
+                    tapCandidate = false;
+                    return true;
+                }
                 if (Math.abs(e.getY() - downY) > Ui.dp(this, 60)
                         || Math.abs(e.getX() - downX) > Ui.dp(this, 100)) {
                     tapCandidate = false;
                 }
                 return true;
+            case MotionEvent.ACTION_CANCEL:
+                pinchStartDist = 0f;
+                pinchHid = false;
+                tapCandidate = false;
+                return true;
             case MotionEvent.ACTION_UP:
+                if (pinchHid || pinchStartDist > 0f) {
+                    pinchStartDist = 0f;
+                    pinchHid = false;
+                    tapCandidate = false;
+                    return true;
+                }
                 float dx = e.getX() - downX;
                 float dy = e.getY() - downY;
                 if (Math.abs(dy) > Ui.dp(this, 90) && Math.abs(dy) > Math.abs(dx)) {

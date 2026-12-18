@@ -65,8 +65,7 @@ public class CreatorPanel extends FrameLayout {
     }
 
     public static int panelWidth(Context c) {
-        int sw = c.getResources().getDisplayMetrics().widthPixels;
-        return Math.min(Ui.dp(c, 380), Math.round(sw * VideoPage.COMMENT_PANEL_RATIO));
+        return VideoPage.sidePanelWidth(c);
     }
 
     public boolean isOpen() {

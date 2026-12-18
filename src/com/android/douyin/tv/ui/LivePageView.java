@@ -78,6 +78,8 @@ public class LivePageView extends FrameLayout {
     private final Ui.IconButton danmakuButton;
     /** 触屏版：右栏按钮 + 控制层常显；电视版保持底部横排 + 自动隐藏。 */
     private final boolean touchUi;
+    /** 触屏版双指放大：隐藏所有菜单只剩直播画面，单击或换直播间恢复。 */
+    private boolean touchImmersive;
     private final LinearLayout rightRail;
     private boolean danmakuVisible = true;
     private final List<Ui.IconButton> controlButtons = new ArrayList<>();
@@ -316,9 +318,6 @@ public class LivePageView extends FrameLayout {
                     if (!touchUi) hideInfoImmediately();
                 });
         if (touchUi) {
-            liveButton(rightRail, "全屏", "全屏或退出全屏", IconView.FULLSCREEN, () -> {
-                if (actions != null) actions.onToggleFullscreen();
-            });
             LayoutParams railLp = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
             railLp.rightMargin = Ui.dp(c, 12);
             railLp.bottomMargin = Ui.dp(c, 22);
@@ -354,13 +353,11 @@ public class LivePageView extends FrameLayout {
             centerToggle.setBackground(null);
             centerToggleIcon.setColor(0x80FFFFFF);
             centerToggleIcon.setSoftShadow(0x4D000000, 0f, 1f);
-            centerToggle.setVisibility(room != null && !wantPlay ? VISIBLE : INVISIBLE);
+            centerToggle.setVisibility(room != null && !wantPlay && !touchImmersive ? VISIBLE : INVISIBLE);
             return;
         }
         boolean focused = centerToggle.hasFocus();
-        centerToggle.setBackground(focused
-                ? Ui.pill(c, 0xFFFFFFFF)
-                : Ui.roundStroke(c, 0x59000000, 36, 0x40FFFFFF, 1));
+        centerToggle.setBackground(Ui.pill(c, focused ? 0xCCFFFFFF : 0x4DFFFFFF));
         centerToggleIcon.setColor(focused ? 0xFF000000 : 0xFFFFFFFF);
     }
 
@@ -404,11 +401,13 @@ public class LivePageView extends FrameLayout {
 
     /** 需要一起显示/隐藏的层：触屏版菜单常显，中间的播放按钮由 paintCenterToggle 单独决定。 */
     private View[] chromeViews() {
-        return touchUi ? new View[]{info, bottomShade}
+        return touchUi
+                ? new View[]{info, bottomShade, rightRail}
                 : new View[]{info, bottomShade, centerToggle};
     }
 
     private void applyInfoVisibilityNow(boolean visible, boolean notifyHost) {
+        if (visible) touchImmersive = false;
         infoVisible = visible;
         setControlsFocusable(visible);
         float a = visible ? 1f : 0f;
@@ -478,6 +477,7 @@ public class LivePageView extends FrameLayout {
     }
 
     public void showInfo(boolean autoHide) {
+        touchImmersive = false;
         boolean opening = !infoVisible;
         handler.removeCallbacks(hideInfo);
         infoVisible = true;
@@ -492,6 +492,25 @@ public class LivePageView extends FrameLayout {
         paintCenterToggle();
         if (actions != null) actions.onChromeVisibilityChanged(true);
         if (autoHide) resetInfoTimeout();
+    }
+
+    /** 触屏版双指放大：隐藏所有菜单，只剩直播画面。 */
+    public void hideInfoByPinch() {
+        if (!touchUi || touchImmersive) return;
+        touchImmersive = true;
+        handler.removeCallbacks(hideInfo);
+        boolean wasVisible = infoVisible;
+        infoVisible = false;
+        setControlsFocusable(false);
+        for (View v : chromeViews()) {
+            v.animate().cancel();
+            v.setAlpha(0f);
+            v.setVisibility(INVISIBLE);
+        }
+        centerToggle.animate().cancel();
+        centerToggle.setAlpha(0f);
+        centerToggle.setVisibility(INVISIBLE);
+        if (wasVisible && actions != null) actions.onChromeVisibilityChanged(false);
     }
 
     /** 按确认键唤出控制层，默认聚焦中间的播放/暂停按钮。 */

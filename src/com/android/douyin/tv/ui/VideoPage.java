@@ -708,10 +708,13 @@ public class VideoPage extends FrameLayout {
                 && fy >= y && fy <= y + mixPanel.getHeight();
     }
 
-    /** 右侧面板（评论 / 合集）统一宽度：小屏直接撑满全屏；否则最宽 380dp，窄屏按屏宽比例收。 */
+    /** 右侧面板（评论 / 合集 / 创作者）统一宽度：触屏窄屏直接撑满全屏；否则最宽 380dp，窄屏按比例收。 */
     private int sidePanelWidth() {
-        Context c = getContext();
-        int sw = getResources().getDisplayMetrics().widthPixels;
+        return sidePanelWidth(getContext());
+    }
+
+    public static int sidePanelWidth(Context c) {
+        int sw = c.getResources().getDisplayMetrics().widthPixels;
         if (Ui.hasTouch(c) && sw < Ui.dp(c, 1000)) return sw;
         return Math.min(Ui.dp(c, 380), Math.round(sw * COMMENT_PANEL_RATIO));
     }
@@ -1718,9 +1721,8 @@ public class VideoPage extends FrameLayout {
             syncTouchCenterToggle();
             return;
         }
-        centerToggle.setBackground(focused
-                ? Ui.pill(c, 0xFFFFFFFF)
-                : Ui.roundStroke(c, 0x59000000, 36, 0x40FFFFFF, 1));
+        // 电视版：白色半透明圆钮，聚焦时更实一些
+        centerToggle.setBackground(Ui.pill(c, focused ? 0xCCFFFFFF : 0x4DFFFFFF));
         centerToggleIcon.setColor(focused ? 0xFF000000 : 0xFFFFFFFF);
         centerToggle.setContentDescription(showPlay ? "播放" : "暂停");
     }

@@ -11,7 +11,10 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import com.android.douyin.tv.App;
+import com.android.douyin.tv.MainActivity;
+import com.android.douyin.tv.model.Aweme;
 import com.android.douyin.tv.model.LiveRoom;
+import com.android.douyin.tv.ui.CreatorPanel;
 import com.android.douyin.tv.ui.LiveFeedView;
 import com.android.douyin.tv.ui.Ui;
 import com.android.douyin.tv.util.Async;
@@ -46,6 +49,8 @@ public class LivePage extends ShellPage implements LiveFeedView.Host {
     private boolean active;
     private String errorMessage = "";
     private LiveRoom pendingRoom;
+    /** 触屏版点主播复用创作者侧栏，和点播/关注页一致。 */
+    private CreatorPanel creatorPanel;
 
     public LivePage(Context c, ShellHost host) {
         super(c);
@@ -133,6 +138,11 @@ public class LivePage extends ShellPage implements LiveFeedView.Host {
     public void onHide() {
         active = false;
         handler.removeCallbacks(deferredPlay);
+        if (creatorPanel != null && creatorPanel.isOpen()) creatorPanel.closeNow();
+        feed.stop();
+    }
+
+    public void stopPlayback() {
         feed.stop();
     }
 
@@ -162,13 +172,43 @@ public class LivePage extends ShellPage implements LiveFeedView.Host {
 
     @Override
     public boolean onBack() {
+        if (creatorPanel != null && creatorPanel.isOpen()) {
+            creatorPanel.close();
+            return true;
+        }
         return false;
+    }
+
+    private void ensureCreatorPanel() {
+        if (creatorPanel != null) return;
+        Context c = getContext();
+        creatorPanel = new CreatorPanel(c, new CreatorPanel.Listener() {
+            @Override public void onPick(List<Aweme> posts, int index, View src) {
+                if (!(getContext() instanceof MainActivity) || posts == null || posts.isEmpty()) return;
+                ((MainActivity) getContext()).playInline(posts, index, null, null);
+            }
+
+            @Override public void onOpenChanged(boolean open) {
+                host.onSidePanelChanged(open);
+            }
+        });
+        addView(creatorPanel, new FrameLayout.LayoutParams(
+                CreatorPanel.panelWidth(c), -1, Gravity.END));
     }
 
     @Override
     public void onOpenProfile(com.android.douyin.tv.model.LiveRoom room) {
         if (room == null || room.ownerSecUid == null || room.ownerSecUid.isEmpty()) {
             if (host != null) host.toast("这个直播间拿不到主播主页信息");
+            return;
+        }
+        if (Ui.hasTouch(getContext())) {
+            if (creatorPanel != null && creatorPanel.isOpen() && room.ownerSecUid.equals(creatorPanel.secUid())) {
+                creatorPanel.close();
+                return;
+            }
+            ensureCreatorPanel();
+            creatorPanel.open(room.ownerSecUid, room.nick, room.avatar, -1);
             return;
         }
         try {

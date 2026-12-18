@@ -211,7 +211,10 @@ public class MainActivity extends Activity implements FeedView.Host {
                            com.android.douyin.tv.ui.InlinePlayer.Pager pager, View src) {
         if (items == null || items.isEmpty()) return;
         ensureInlinePlayer();
-        if (feed != null && !isInlinePlaying()) feed.stop();
+        if (!isInlinePlaying()) {
+            if (feed != null) feed.stop();
+            if (pages[TAB_LIVE] instanceof LivePage) ((LivePage) pages[TAB_LIVE]).stopPlayback();
+        }
         inlinePlayer.setPager(pager);
         inlinePlayer.expandFrom(src);
         inlinePlayer.play(items, index);
@@ -280,6 +283,9 @@ public class MainActivity extends Activity implements FeedView.Host {
             if (dockHost != null) dockHost.setVisibility(View.VISIBLE);
             updateDockAppearance(false);
             if (selected == TAB_FEED && feed != null && !feed.items().isEmpty()) feed.play();
+            else if (selected == TAB_LIVE && pages[TAB_LIVE] instanceof LivePage) {
+                ((LivePage) pages[TAB_LIVE]).onShow();
+            }
             // 不调 pages[selected].onShow()：刚才是同一个页面，数据没变，没必要再拉一次资料
         });
         root.addView(inlinePlayer, match());
@@ -310,7 +316,7 @@ public class MainActivity extends Activity implements FeedView.Host {
             TextView label = Ui.text(this, TAB_NAMES[i], 15, Ui.TEXT_2, false);
             label.setSingleLine(true);
             label.setGravity(Gravity.CENTER);
-            label.setShadowLayer(Ui.dp(this, 3), 0, Ui.dp(this, 1), 0x77000000);
+            label.setShadowLayer(Ui.dp(this, 3), 0, Ui.dp(this, 1), 0x66000000);
             FrameLayout.LayoutParams lpLabel = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
             tab.addView(label, lpLabel);
@@ -479,7 +485,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         int wantGravity;
         if (shrink) {
             int sw = getResources().getDisplayMetrics().widthPixels;
-            wantW = Math.round(sw * (1f - com.android.douyin.tv.ui.VideoPage.COMMENT_PANEL_RATIO));
+            wantW = Math.max(0, sw - com.android.douyin.tv.ui.VideoPage.sidePanelWidth(this));
             wantGravity = Gravity.TOP | Gravity.LEFT;
         } else {
             wantW = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -726,6 +732,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         int accent = overVideo ? 0xFFFFFFFF : Ui.ACCENT_TEXT;
         int pillFill = overVideo ? 0xFFFFFFFF : Ui.FOCUS_FILL;
         int onPill = overVideo ? 0xFF000000 : Ui.ON_FOCUS;
+        boolean clearDock = overVideo || selected == TAB_ME;
         final boolean touchUi = Ui.hasTouch(this);
         for (int i = 0; i < tabViews.length; i++) {
             FrameLayout tab = tabViews[i];
@@ -745,7 +752,7 @@ public class MainActivity extends Activity implements FeedView.Host {
                 tabLabels[i].setTextColor(fg);
                 tabLabels[i].setTypeface(Typeface.defaultFromStyle(
                         active ? Typeface.BOLD : Typeface.NORMAL));
-                if (overVideo) tabLabels[i].setShadowLayer(Ui.dp(this, 3), 0, Ui.dp(this, 1), 0x77000000);
+                if (clearDock) tabLabels[i].setShadowLayer(Ui.dp(this, 3), 0, Ui.dp(this, 1), 0x66000000);
                 else tabLabels[i].setShadowLayer(0f, 0f, 0f, 0);
                 tabLines[i].setBackgroundColor(accent);
                 tabLines[i].setVisibility(active ? View.VISIBLE : View.INVISIBLE);
@@ -1158,8 +1165,7 @@ public class MainActivity extends Activity implements FeedView.Host {
         View focus = getCurrentFocus();
         boolean inBar = dockOpen || (focus != null && isUnder(dockHost, focus));
         if (!inBar) {
-            if (selected != TAB_FEED && selected != TAB_LIVE
-                    && pages[selected] != null) {
+            if (selected != TAB_FEED && pages[selected] != null) {
                 if (pages[selected].onBack()) {
                     lastBackAt = 0L;
                     return;
