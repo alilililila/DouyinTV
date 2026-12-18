@@ -492,7 +492,7 @@ public class FollowPage extends ShellPage {
         creatorPanel = new CreatorPanel(c, new CreatorPanel.Listener() {
             @Override public void onPick(List<Aweme> posts, int index, View src) {
                 if (!(getContext() instanceof MainActivity)) return;
-                ((MainActivity) getContext()).playInline(posts, index, null, null);
+                ((MainActivity) getContext()).playInlineFromCreator(posts, index, src);
             }
 
             @Override public void onOpenChanged(boolean open) {

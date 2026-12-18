@@ -65,6 +65,8 @@ public class MainActivity extends Activity implements FeedView.Host {
     private boolean touchChromeHidden;
     /** 当前视频页右侧面板是否展开（触摸版展开时顶栏收进左侧画面区）。 */
     private boolean sidePanelOpen;
+    /** 关注页创作者侧栏点作品进页内播放时，保留顶部菜单叠在视频上（和点播页一致）。 */
+    private boolean inlineKeepDock;
     private final FrameLayout[] tabViews = new FrameLayout[TAB_NAMES.length];
     private final TextView[] tabLabels = new TextView[TAB_NAMES.length];
     private final View[] tabLines = new View[TAB_NAMES.length];
@@ -209,16 +211,36 @@ public class MainActivity extends Activity implements FeedView.Host {
      */
     public void playInline(List<Aweme> items, int index,
                            com.android.douyin.tv.ui.InlinePlayer.Pager pager, View src) {
+        playInlineInternal(items, index, pager, src, false);
+    }
+
+    /** 关注页创作者侧栏点作品：保留顶部菜单叠在视频上，和点播页作者作品一致。 */
+    public void playInlineFromCreator(List<Aweme> items, int index, View src) {
+        playInlineInternal(items, index, null, src, true);
+    }
+
+    private void playInlineInternal(List<Aweme> items, int index,
+                                    com.android.douyin.tv.ui.InlinePlayer.Pager pager, View src,
+                                    boolean keepDock) {
         if (items == null || items.isEmpty()) return;
         ensureInlinePlayer();
         if (!isInlinePlaying()) {
             if (feed != null) feed.stop();
             if (pages[TAB_LIVE] instanceof LivePage) ((LivePage) pages[TAB_LIVE]).stopPlayback();
         }
+        inlineKeepDock = keepDock;
         inlinePlayer.setPager(pager);
         inlinePlayer.expandFrom(src);
         inlinePlayer.play(items, index);
-        if (dockHost != null) dockHost.setVisibility(View.GONE);
+        if (dockHost != null) {
+            if (keepDock) {
+                dockHost.setVisibility(View.VISIBLE);
+                updateDockAppearance(false);
+                paintTabs();
+            } else {
+                dockHost.setVisibility(View.GONE);
+            }
+        }
     }
 
     /** 手机发来的投屏视频：和「历史」一样走页内播放层，侧栏/返回键都复用同一套逻辑。 */
@@ -280,15 +302,19 @@ public class MainActivity extends Activity implements FeedView.Host {
         if (inlinePlayer != null) return;
         inlinePlayer = new com.android.douyin.tv.ui.InlinePlayer(this, this);
         inlinePlayer.setListener(() -> {
+            inlineKeepDock = false;
             if (dockHost != null) dockHost.setVisibility(View.VISIBLE);
             updateDockAppearance(false);
+            paintTabs();
             if (selected == TAB_FEED && feed != null && !feed.items().isEmpty()) feed.play();
             else if (selected == TAB_LIVE && pages[TAB_LIVE] instanceof LivePage) {
                 ((LivePage) pages[TAB_LIVE]).onShow();
             }
             // 不调 pages[selected].onShow()：刚才是同一个页面，数据没变，没必要再拉一次资料
         });
-        root.addView(inlinePlayer, match());
+        int insertAt = root.indexOfChild(dockHost);
+        if (insertAt >= 0) root.addView(inlinePlayer, insertAt, match());
+        else root.addView(inlinePlayer, match());
     }
 
     private void buildTopDock() {
@@ -413,8 +439,9 @@ public class MainActivity extends Activity implements FeedView.Host {
     private void updateDockAppearance(boolean animateVisibility) {
         if (dockHost == null) return;
         boolean streamTab = isStreamTab(selected);
-        // 「我的」页封面铺到屏幕顶端，顶部菜单透明叠在背景图上
-        boolean clearTop = streamTab || selected == TAB_ME;
+        boolean inlineOverlay = inlineKeepDock && isInlinePlaying();
+        // 「我的」页封面铺到屏幕顶端，顶部菜单透明叠在背景图上；页内播放保留菜单时也透明叠在视频上
+        boolean clearTop = streamTab || selected == TAB_ME || inlineOverlay;
         applyDockLayout();
         if (root != null && root.getChildCount() > 0 && root.getChildAt(root.getChildCount() - 1) != dockHost) {
             dockHost.bringToFront();
@@ -728,8 +755,8 @@ public class MainActivity extends Activity implements FeedView.Host {
     }
 
     private void paintTabs() {
-        boolean overVideo = isStreamTab(selected);
-        int accent = overVideo ? 0xFFFFFFFF : Ui.ACCENT_TEXT;
+        boolean overVideo = isStreamTab(selected) || (inlineKeepDock && isInlinePlaying());
+        int accent = overVideo ? 0xCCFFFFFF : Ui.ACCENT_TEXT;
         int pillFill = overVideo ? 0xFFFFFFFF : Ui.FOCUS_FILL;
         int onPill = overVideo ? 0xFF000000 : Ui.ON_FOCUS;
         boolean clearDock = overVideo || selected == TAB_ME;
@@ -748,7 +775,7 @@ public class MainActivity extends Activity implements FeedView.Host {
                 tabLines[i].setVisibility(View.INVISIBLE);
             } else {
                 tab.setBackground(null);
-                int fg = active ? accent : (overVideo ? 0xCCF5F7F6 : Ui.TEXT_3);
+                int fg = active ? accent : (overVideo ? 0x80F5F7F6 : Ui.TEXT_3);
                 tabLabels[i].setTextColor(fg);
                 tabLabels[i].setTypeface(Typeface.defaultFromStyle(
                         active ? Typeface.BOLD : Typeface.NORMAL));
