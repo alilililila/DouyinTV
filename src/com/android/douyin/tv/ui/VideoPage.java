@@ -374,8 +374,8 @@ public class VideoPage extends FrameLayout {
                 || code == PlaybackException.ERROR_CODE_DECODING_FAILED;
     }
 
-    public static final float[] SPEEDS = {1f, 1.25f, 1.5f, 2f};
-    public static final String[] SPEED_LABELS = {"1.0x", "1.25x", "1.5x", "2.0x"};
+    public static final float[] SPEEDS = {1f, 1.25f, 1.5f, 2f, 2.5f, 3f};
+    public static final String[] SPEED_LABELS = {"1.0x", "1.25x", "1.5x", "2.0x", "2.5x", "3.0x"};
     public static final int[] ROTATIONS = {0, 90, 180, 270};
     public static final String[] ROTATION_LABELS = {"默认 (0°)", "顺时针 90°", "翻转 180°", "逆时针 270°"};
 
@@ -1808,10 +1808,12 @@ public class VideoPage extends FrameLayout {
     }
 
     private void applySpeed() {
+        // 长按临时倍速优先，松手后回落到设置里的常驻倍速；弹幕同样跟着当前倍速
+        float speed = tempSpeed > 0f ? tempSpeed : SPEEDS[speedIndex()];
+        danmaku.setSpeedBoost(speed);
         if (player == null) return;
         try {
-            // 长按临时倍速优先，松手后回落到设置里的常驻倍速
-            player.setPlaybackSpeed(tempSpeed > 0f ? tempSpeed : SPEEDS[speedIndex()]);
+            player.setPlaybackSpeed(speed);
         } catch (Exception ignored) {}
     }
 
@@ -1819,8 +1821,6 @@ public class VideoPage extends FrameLayout {
     public void setTempSpeed(float speed) {
         tempSpeed = speed <= 0f ? 0f : speed;
         applySpeed();
-        // 画面 2 倍速时弹幕也跟着快，否则弹幕会明显落后于画面
-        danmaku.setSpeedBoost(tempSpeed > 0f ? tempSpeed : 1f);
     }
 
     /** 手指拖动进度：直接跳到绝对位置，并把进度条变粗显示落点。 */

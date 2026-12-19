@@ -72,6 +72,12 @@ public final class UpdateManager {
         openUrl(host, UpdateChecker.REPO);
     }
 
+    /** 点「更多软件」：打开作者 GitHub 主页。 */
+    public static void openMoreApps(Activity host) {
+        if (host == null || host.isFinishing()) return;
+        openUrl(host, "https://github.com/alilililila");
+    }
+
     private static void openUrl(Activity host, String url) {
         try {
             host.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));

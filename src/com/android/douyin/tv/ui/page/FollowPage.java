@@ -51,7 +51,7 @@ public class FollowPage extends ShellPage {
     private final List<Aweme> videos = new ArrayList<>();
     private final Set<String> seenVideoIds = new HashSet<>();
     private LinearLayout liveRow, authorsRow;
-    private TextView liveHint, authorsHint, feedHint, loginBtn;
+    private TextView loginBtn;
     private HorizontalScrollView liveScroll, authorsScroll;
     private CardGrid videoGrid;
     private DouyinLoader pageLoader;
@@ -60,6 +60,8 @@ public class FollowPage extends ShellPage {
     private boolean loadedOnce;
     private boolean showingLogin;
     private boolean showingContent;
+    private boolean loadingMoreVideos;
+    private boolean noMoreVideos;
     // 触摸版创作者侧栏：复用视频页的 CreatorPanel，左侧内容不收缩，只收顶部菜单
     private CreatorPanel creatorPanel;
 
@@ -174,48 +176,22 @@ public class FollowPage extends ShellPage {
         Context c = getContext();
         col.removeAllViews();
 
-        // 1. 正在直播
-        LinearLayout lh = Ui.row(c);
-        lh.setGravity(Gravity.CENTER_VERTICAL);
-        lh.addView(Ui.bold(c, "正在直播", 17, Ui.TEXT));
-        liveHint = Ui.text(c, "", 12.5f, Ui.TEXT_3, false);
-        lh.addView(liveHint, Ui.lp(0, -2, 1f));
-        TextView refresh = Ui.action(c, "刷新", IconView.REFRESH, false);
-        refresh.setOnClickListener(v -> loadAll());
-        lh.addView(refresh);
-        col.addView(lh, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 10)));
-
+        // 直接铺设：上面直播/博主卡片，下面视频卡片（不显示栏目标题）
         liveScroll = hScroll(c);
         liveRow = Ui.row(c);
         liveRow.setClipChildren(false);
         liveRow.setClipToPadding(false);
         liveScroll.addView(liveRow, new FrameLayout.LayoutParams(-2, -2));
-        col.addView(liveScroll, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 20)));
+        col.addView(liveScroll, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 16)));
         liveScroll.setVisibility(GONE);
-
-        // 2. 已关注博主
-        LinearLayout ah = Ui.row(c);
-        ah.setGravity(Gravity.CENTER_VERTICAL);
-        ah.addView(Ui.bold(c, "已关注博主", 17, Ui.TEXT));
-        authorsHint = Ui.text(c, "", 12.5f, Ui.TEXT_3, false);
-        ah.addView(authorsHint, Ui.margin(-2, -2, Ui.dp(c, 10), 0, 0, 0));
-        col.addView(ah, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 10)));
 
         authorsScroll = hScroll(c);
         authorsRow = Ui.row(c);
         authorsRow.setClipChildren(false);
         authorsRow.setClipToPadding(false);
         authorsScroll.addView(authorsRow, new FrameLayout.LayoutParams(-2, -2));
-        col.addView(authorsScroll, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 22)));
+        col.addView(authorsScroll, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 16)));
         authorsScroll.setVisibility(GONE);
-
-        // 3. 关注视频
-        LinearLayout fh = Ui.row(c);
-        fh.setGravity(Gravity.CENTER_VERTICAL);
-        fh.addView(Ui.bold(c, "关注视频", 17, Ui.TEXT));
-        feedHint = Ui.text(c, "", 12.5f, Ui.TEXT_3, false);
-        fh.addView(feedHint, Ui.margin(-2, -2, Ui.dp(c, 10), 0, 0, 0));
-        col.addView(fh, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 12)));
 
         videoGrid = new CardGrid(c);
         videoGrid.setOnPick(card -> {
@@ -227,6 +203,7 @@ public class FollowPage extends ShellPage {
                 m.playInline(new ArrayList<>(videos), idx, new FollowPager(), card.view);
             }
         });
+        videoGrid.setOnNearEnd(this::loadMoreVideos);
         // 触摸版和「我的」页一样撑满左右屏幕；电视版保持卡片留白
         int outGrid = Ui.hasTouch(c) ? -Ui.dp(c, 56) : 0;
         col.addView(videoGrid, Ui.margin(-1, -2, outGrid, 0, outGrid, 0));
@@ -300,7 +277,6 @@ public class FollowPage extends ShellPage {
                 if (r.ownerSecUid != null && !r.ownerSecUid.isEmpty()) liveBySecUid.put(r.ownerSecUid, r);
             }
         }
-        liveHint.setText(liveRooms.isEmpty() ? "当前暂无关注主播开播" : (liveRooms.size() + " 位主播正在直播"));
         liveScroll.setVisibility(liveRooms.isEmpty() ? GONE : VISIBLE);
         for (LiveRoom room : liveRooms) {
             LinearLayout card = buildLiveCard(c, room);
@@ -373,7 +349,6 @@ public class FollowPage extends ShellPage {
                 if (f != null && f.secUid != null && !f.secUid.isEmpty()) authors.add(f);
             }
         }
-        authorsHint.setText(authors.isEmpty() ? "暂时没有关注博主" : (authors.size() + " 位"));
         authorsScroll.setVisibility(authors.isEmpty() ? GONE : VISIBLE);
         for (Friend f : authors) {
             final Friend person = f;
@@ -461,22 +436,57 @@ public class FollowPage extends ShellPage {
     private void renderVideos(List<Aweme> list) {
         videos.clear();
         seenVideoIds.clear();
+        loadingMoreVideos = false;
+        noMoreVideos = false;
         if (list != null) {
             for (Aweme a : list) {
                 if (a != null && a.id != null && !a.id.isEmpty() && seenVideoIds.add(a.id)) videos.add(a);
             }
         }
-        feedHint.setText(videos.isEmpty() ? "暂时没有关注视频动态" : ("已加载 " + videos.size() + " 条动态"));
+        noMoreVideos = videos.isEmpty();
         List<CardGrid.Card> cards = new ArrayList<>();
-        for (int i = 0; i < videos.size(); i++) {
-            Aweme a = videos.get(i);
-            String badge = a.diggCount > 0 ? Ui.count(a.diggCount) : "";
-            CardGrid.Card card = new CardGrid.Card(a.id, a.poster(), a.desc == null ? "" : a.desc, badge);
-            card.subtitle = a.authorName == null || a.authorName.isEmpty() ? "" : ("@" + a.authorName);
-            card.payload = i;
-            cards.add(card);
-        }
+        for (int i = 0; i < videos.size(); i++) cards.add(videoCard(videos.get(i), i));
         videoGrid.setData(cards);
+    }
+
+    private CardGrid.Card videoCard(Aweme a, int index) {
+        String badge = a.diggCount > 0 ? Ui.count(a.diggCount) : "";
+        CardGrid.Card card = new CardGrid.Card(a.id, a.poster(), a.desc == null ? "" : a.desc, badge);
+        card.subtitle = a.authorName == null || a.authorName.isEmpty() ? "" : ("@" + a.authorName);
+        card.payload = index;
+        return card;
+    }
+
+    /** 关注页视频卡片滑到底继续加载，按已见 id 去重。 */
+    private void loadMoreVideos() {
+        if (loadingMoreVideos || noMoreVideos || videoGrid == null || !showingContent) return;
+        final DouyinApi api = App.get().api();
+        if (!api.loggedIn()) return;
+        final int gen = generation, sess = session;
+        loadingMoreVideos = true;
+        videoGrid.setLoadingMore(true);
+        Async.run(() -> api.followFeed(30), (fresh, err) -> {
+            if (gen != generation || sess != App.get().api().loginSessionVersion()) return;
+            loadingMoreVideos = false;
+            if (videoGrid == null || !showingContent) return;
+            videoGrid.setLoadingMore(false);
+            if (fresh == null || fresh.isEmpty()) {
+                noMoreVideos = true;
+                return;
+            }
+            List<CardGrid.Card> add = new ArrayList<>();
+            for (Aweme a : fresh) {
+                if (a == null || a.id == null || a.id.isEmpty() || !seenVideoIds.add(a.id)) continue;
+                int idx = videos.size();
+                videos.add(a);
+                add.add(videoCard(a, idx));
+            }
+            if (add.isEmpty()) {
+                noMoreVideos = true;
+                return;
+            }
+            videoGrid.append(add);
+        });
     }
 
     // ------------------------------------------------------------ 创作者侧栏（触摸版）

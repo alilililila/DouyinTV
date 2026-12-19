@@ -263,6 +263,8 @@ public final class SettingsCard {
                 UpdateManager.check(act, () -> refreshSettingsValue(row, UpdateManager::statusLabel)));
         addSettingRow(parent, rows, "version", "应用版本",
                 () -> UpdateManager.versionLabel(c), row -> UpdateManager.openGithub(act));
+        addSettingRow(parent, rows, "more_apps", "更多软件",
+                () -> "GitHub", row -> UpdateManager.openMoreApps(act));
     }
 
     private static void addSectionTitle(LinearLayout parent, String title) {
