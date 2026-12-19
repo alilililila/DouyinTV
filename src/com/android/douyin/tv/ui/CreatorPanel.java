@@ -42,7 +42,6 @@ public class CreatorPanel extends FrameLayout {
     private LoadMoreFoot foot;
     private boolean open;
     private String secUid = "";
-    private String lastSecUid = "";
     private String fallbackName = "";
     private String fallbackAvatar = "";
     private long fallbackFans = -1;
@@ -95,7 +94,6 @@ public class CreatorPanel extends FrameLayout {
         if (id == null || id.isEmpty()) return;
         boolean wasOpen = open;
         secUid = id;
-        lastSecUid = id;
         fallbackName = name == null ? "" : name;
         fallbackAvatar = avatar == null ? "" : avatar;
         fallbackFans = fans;
@@ -126,17 +124,18 @@ public class CreatorPanel extends FrameLayout {
         });
     }
 
-    /** 从作品视频返回后原位恢复之前打开的创作者面板，不重新拉资料也不重置滚动位置。 */
+    /** 从作品视频返回后直接恢复之前打开的创作者面板，不播动画、不重新加载。 */
     public boolean reopen() {
-        if (lastSecUid.isEmpty() || open) return false;
-        secUid = lastSecUid;
+        if (open || secUid.isEmpty()) return false;
         if (posts.isEmpty()) {
-            open(lastSecUid, fallbackName, fallbackAvatar, fallbackFans);
+            open(secUid, fallbackName, fallbackAvatar, fallbackFans);
             return true;
         }
         open = true;
         bringToFront();
-        slideIn();
+        animate().cancel();
+        setTranslationX(0f);
+        setVisibility(VISIBLE);
         if (listener != null) listener.onOpenChanged(true);
         return true;
     }
@@ -144,7 +143,6 @@ public class CreatorPanel extends FrameLayout {
     public void close() {
         if (!open) return;
         open = false;
-        secUid = "";
         if (foot != null) foot.hide();
         slideOut();
         if (listener != null) listener.onOpenChanged(false);
@@ -153,7 +151,6 @@ public class CreatorPanel extends FrameLayout {
     public void closeNow() {
         if (!open) return;
         open = false;
-        secUid = "";
         if (foot != null) foot.hide();
         animate().cancel();
         setTranslationX(0f);
