@@ -195,8 +195,6 @@ public class VideoPage extends FrameLayout {
     private int videoW = 0, videoH = 0;
     /** 触屏版打开评论面板时的画面可用宽度（-1 = 全宽）。 */
     private int mediaClipWidth = -1;
-    private int sidePanelGeomOrientation = -1;
-    private boolean sidePanelGeomTouch;
     /** 触屏版右侧面板占屏幕宽度的比例（评论、创作者共用）。 */
     public static final float COMMENT_PANEL_RATIO = 0.34f;
     /** 画面让位与面板滑入用同一时长，两个动画才像一套。 */
@@ -729,15 +727,11 @@ public class VideoPage extends FrameLayout {
         return Ui.hasTouch(c) && sidePanelWidth() >= sw;
     }
 
-    /** 仅屏幕尺寸/形态变化时刷新侧栏宽度和顶部让位，平常复用侧栏不重复算。 */
+    /** 横竖屏切换（onSizeChanged 宽度变了）时刷新侧栏宽度和顶部让位。 */
     private void refreshSidePanelGeometry() {
         Context c = getContext();
-        int orientation = c.getResources().getConfiguration().orientation;
-        boolean touch = Ui.hasTouch(c);
-        if (orientation == sidePanelGeomOrientation && touch == sidePanelGeomTouch) return;
-        sidePanelGeomOrientation = orientation;
-        sidePanelGeomTouch = touch;
         int w = sidePanelWidth();
+        boolean touch = Ui.hasTouch(c);
         for (View panel : new View[]{commentPanel, mixPanel, creatorPanel}) {
             if (panel == null) continue;
             ViewGroup.LayoutParams lp = panel.getLayoutParams();
@@ -2561,7 +2555,7 @@ public class VideoPage extends FrameLayout {
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        refreshSidePanelGeometry();
+        if (w != oldw) refreshSidePanelGeometry();
         if (player != null) applyVideoSize(player.getVideoSize());
         // player 已有但尺寸回调还没到（或刚记录下 item 宽高）时也要按缓存宽高重新适配
         fitMedia(videoW, videoH);
