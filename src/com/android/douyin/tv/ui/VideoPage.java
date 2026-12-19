@@ -195,6 +195,8 @@ public class VideoPage extends FrameLayout {
     private int videoW = 0, videoH = 0;
     /** 触屏版打开评论面板时的画面可用宽度（-1 = 全宽）。 */
     private int mediaClipWidth = -1;
+    private int sidePanelGeomWidth = -1;
+    private boolean sidePanelGeomTouch;
     /** 触屏版右侧面板占屏幕宽度的比例（评论、创作者共用）。 */
     public static final float COMMENT_PANEL_RATIO = 0.34f;
     /** 画面让位与面板滑入用同一时长，两个动画才像一套。 */
@@ -651,7 +653,6 @@ public class VideoPage extends FrameLayout {
         if (isCreatorOpen()) closeCreatorPanel();
         if (mixOpen) closeMixPanel();
         ensureCommentPanel();
-        refreshSidePanelGeometry();
         applyCommentLayout(true);
         commentsOpen = true;
         hideChrome();
@@ -728,11 +729,14 @@ public class VideoPage extends FrameLayout {
         return Ui.hasTouch(c) && sidePanelWidth() >= sw;
     }
 
-    /** 横竖屏切换或侧栏复用后，按当前屏宽刷新所有侧栏的宽度和顶部让位。 */
+    /** 仅屏幕尺寸/形态变化时刷新侧栏宽度和顶部让位，平常复用侧栏不重复算。 */
     private void refreshSidePanelGeometry() {
         Context c = getContext();
         int w = sidePanelWidth();
         boolean touch = Ui.hasTouch(c);
+        if (w == sidePanelGeomWidth && touch == sidePanelGeomTouch) return;
+        sidePanelGeomWidth = w;
+        sidePanelGeomTouch = touch;
         for (View panel : new View[]{commentPanel, mixPanel, creatorPanel}) {
             if (panel == null) continue;
             ViewGroup.LayoutParams lp = panel.getLayoutParams();
@@ -742,11 +746,10 @@ public class VideoPage extends FrameLayout {
             }
         }
         if (commentPanel != null && touch && commentPanel.getChildCount() > 0) {
-            Ui.padding(commentPanel.getChildAt(0), Ui.dp(c, 16),
-                    Ui.dp(c, panelCoversScreen() ? 66 : 10), Ui.dp(c, 16), Ui.dp(c, 8));
+            Ui.padding(commentPanel.getChildAt(0), 16, panelCoversScreen() ? 66 : 10, 16, 8);
         }
         if (mixBody != null && touch) {
-            Ui.padding(mixBody, 0, Ui.dp(c, panelCoversScreen() ? 56 : 0), 0, Ui.dp(c, 24));
+            Ui.padding(mixBody, 0, panelCoversScreen() ? 56 : 0, 0, 24);
         }
     }
 
@@ -786,7 +789,6 @@ public class VideoPage extends FrameLayout {
         if (commentsOpen) closeComments();
         if (mixOpen) closeMixPanel();
         ensureCreatorPanel();
-        refreshSidePanelGeometry();
         creatorPanel.open(secUid, a == null ? "" : a.authorName,
                 a == null ? "" : a.authorAvatar,
                 a != null && a.authorFollowerCount > 0 ? a.authorFollowerCount : -1);
@@ -856,7 +858,6 @@ public class VideoPage extends FrameLayout {
         if (commentsOpen) closeComments();
         if (isCreatorOpen()) closeCreatorPanel();
         ensureMixPanel();
-        refreshSidePanelGeometry();
         mixOpen = true;
         mixFocusPending = !Ui.hasTouch(getContext());
         mixPlayingName = a.mixName == null ? "" : a.mixName.trim();
