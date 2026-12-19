@@ -1060,23 +1060,24 @@ public final class DouyinApi {
                 page.cursor = next > cursor ? next : cursor + 20;
                 page.hasMore = o.optBoolean("has_more", false) || o.optInt("has_more", 0) == 1;
                 JSONArray arr = o.optJSONArray("comments");
+                java.util.Set<String> seenIds = new java.util.HashSet<>();
+                // 部分接口/风控版本会把作者评论或置顶评论单独放在顶层字段，不只混在 comments 里
+                JSONObject top = o.optJSONObject("top_comment");
+                if (top == null) top = o.optJSONObject("author_comment");
+                if (top != null) {
+                    com.android.douyin.tv.model.CommentItem item = parseCommentThreadItem(top, authorUid, authorSecUid);
+                    if (item != null) {
+                        item.pinned = true;
+                        if (item.id.isEmpty() || seenIds.add(item.id)) page.items.add(item);
+                    }
+                }
                 if (arr != null) {
                     for (int i = 0; i < arr.length(); i++) {
                         JSONObject c = arr.optJSONObject(i);
                         if (c == null) continue;
-                        com.android.douyin.tv.model.CommentItem item = parseComment(c, authorUid, authorSecUid);
+                        com.android.douyin.tv.model.CommentItem item = parseCommentThreadItem(c, authorUid, authorSecUid);
                         if (item == null) continue;
-                        // 一级评论自带的前几条回复：展开时先垫着，二级接口返回后再替换
-                        JSONArray rp = c.optJSONArray("reply_comment");
-                        if (rp == null) rp = c.optJSONArray("reply_comments");
-                        if (rp != null) {
-                            for (int k = 0; k < rp.length(); k++) {
-                                com.android.douyin.tv.model.CommentItem r =
-                                        parseComment(rp.optJSONObject(k), authorUid, authorSecUid);
-                                if (r != null) item.preview.add(r);
-                            }
-                            if (item.replies <= 0) item.replies = item.preview.size();
-                        }
+                        if (!item.id.isEmpty() && !seenIds.add(item.id)) continue;
                         page.items.add(item);
                     }
                 }
@@ -1127,17 +1128,49 @@ public final class DouyinApi {
         return page;
     }
 
-    /** 一条评论 / 二级回复的公共解析：作者标签、作者赞过、回复对象、[表情] 文本都在这里处理。 */
+    /** 一级评论 + 接口随附的前几条回复。 */
+    private static com.android.douyin.tv.model.CommentItem parseCommentThreadItem(
+            JSONObject c, String authorUid, String authorSecUid) {
+        com.android.douyin.tv.model.CommentItem item = parseComment(c, authorUid, authorSecUid);
+        if (item == null) return null;
+        JSONArray rp = c.optJSONArray("reply_comment");
+        if (rp == null) rp = c.optJSONArray("reply_comments");
+        if (rp != null) {
+            for (int k = 0; k < rp.length(); k++) {
+                com.android.douyin.tv.model.CommentItem r =
+                        parseComment(rp.optJSONObject(k), authorUid, authorSecUid);
+                if (r != null) item.preview.add(r);
+            }
+            if (item.replies <= 0) item.replies = item.preview.size();
+        }
+        return item;
+    }
+
+    /** 一条评论 / 二级回复的公共解析：作者标签、置顶、回复对象、[表情] 文本都在这里处理。 */
     private static com.android.douyin.tv.model.CommentItem parseComment(JSONObject c,
                                                                          String authorUid, String authorSecUid) {
         if (c == null) return null;
         String cid = c.optString("cid", "");
-        String text = c.optString("text", "").trim();
+        if (cid.isEmpty()) cid = c.optString("comment_id", "");
+        if (cid.isEmpty()) cid = c.optString("id", "");
+        String text = c.optString("text", "");
+        if (text.isEmpty()) text = c.optString("content", "");
+        text = text.trim();
         java.util.List<String> images = commentImages(c);
         if (text.isEmpty()) {
-            // 纯表情 / 图片评论没有文字，别直接丢掉
-            if (!images.isEmpty()) text = "[图片]";
-            else if (c.optJSONObject("sticker") != null || !cid.isEmpty()) text = "[表情]";
+            // 纯表情 / 图片评论没有文字，别直接丢掉；表情评论有的把文案放在 sticker 里
+            if (!images.isEmpty()) {
+                text = "[图片]";
+            } else {
+                JSONObject sticker = c.optJSONObject("sticker");
+                if (sticker != null) {
+                    String st = sticker.optString("text", "").trim();
+                    if (st.isEmpty()) st = sticker.optString("desc", "").trim();
+                    text = st.isEmpty() ? "[表情]" : st;
+                } else if (!cid.isEmpty()) {
+                    text = "[表情]";
+                }
+            }
         }
         if (text.isEmpty()) return null;
         com.android.douyin.tv.model.CommentItem item = new com.android.douyin.tv.model.CommentItem();

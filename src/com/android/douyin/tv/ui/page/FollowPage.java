@@ -62,6 +62,7 @@ public class FollowPage extends ShellPage {
     private boolean showingContent;
     private boolean loadingMoreVideos;
     private boolean noMoreVideos;
+    private int autoLoadRounds;
     // 触摸版创作者侧栏：复用视频页的 CreatorPanel，左侧内容不收缩，只收顶部菜单
     private CreatorPanel creatorPanel;
 
@@ -438,6 +439,7 @@ public class FollowPage extends ShellPage {
         seenVideoIds.clear();
         loadingMoreVideos = false;
         noMoreVideos = false;
+        autoLoadRounds = 0;
         if (list != null) {
             for (Aweme a : list) {
                 if (a != null && a.id != null && !a.id.isEmpty() && seenVideoIds.add(a.id)) videos.add(a);
@@ -447,6 +449,13 @@ public class FollowPage extends ShellPage {
         List<CardGrid.Card> cards = new ArrayList<>();
         for (int i = 0; i < videos.size(); i++) cards.add(videoCard(videos.get(i), i));
         videoGrid.setData(cards);
+        // 平板一屏宽、卡片列数多，首批视频少时只有一排滑不动；不够一屏时自动再补几页
+        if (videos.size() < 24) videoGrid.post(() -> {
+            if (videos.size() < 24 && autoLoadRounds < 6) {
+                autoLoadRounds++;
+                loadMoreVideos();
+            }
+        });
     }
 
     private CardGrid.Card videoCard(Aweme a, int index) {
@@ -486,6 +495,12 @@ public class FollowPage extends ShellPage {
                 return;
             }
             videoGrid.append(add);
+            if (videos.size() < 24 && autoLoadRounds < 6) videoGrid.post(() -> {
+                if (videos.size() < 24 && autoLoadRounds < 6) {
+                    autoLoadRounds++;
+                    loadMoreVideos();
+                }
+            });
         });
     }
 
