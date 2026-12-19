@@ -1463,13 +1463,15 @@ public class VideoPage extends FrameLayout {
             text.addView(body);
         }
         if (hasImages) {
-            // 评论配图：90dp 方图、每行最多 3 张，最多 9 张（小屏侧栏已撑满全屏，放得下）
+            // 评论配图：每行两张，尺寸按侧栏宽度算，最多 9 张
             LinearLayout imgWrap = Ui.column(c);
             imgWrap.setPadding(0, Ui.dp(c, 6), 0, 0);
-            int sz = Ui.dp(c, 90), gap = Ui.dp(c, 5);
+            int gap = Ui.dp(c, 5);
+            int avail = sidePanelWidth(getContext()) - Ui.dp(c, 28) - Ui.dp(c, 20) - Ui.dp(c, 36) - Ui.dp(c, 10);
+            int sz = Math.max(Ui.dp(c, 100), (avail - gap) / 2);
             LinearLayout imgRow = null;
             for (int i = 0; i < ci.images.size(); i++) {
-                if (i % 3 == 0) {
+                if (i % 2 == 0) {
                     imgRow = Ui.row(c);
                     imgWrap.addView(imgRow);
                 }
@@ -1481,8 +1483,8 @@ public class VideoPage extends FrameLayout {
                 iv.setOnClickListener(v -> showCommentImage(imgUrl));
                 com.android.douyin.tv.util.Images.load(imgUrl, iv, sz, Ui.dp(c, 6));
                 LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(sz, sz);
-                if (i % 3 != 0) ip.leftMargin = gap;
-                if (i >= 3) ip.topMargin = gap;
+                if (i % 2 != 0) ip.leftMargin = gap;
+                if (i >= 2) ip.topMargin = gap;
                 imgRow.addView(iv, ip);
             }
             text.addView(imgWrap);

@@ -338,10 +338,6 @@ public class LivePageView extends FrameLayout {
     }
 
     /** 触屏版：直播弹幕的显示开关（关闭时按钮变暗表示当前是关的）。 */
-    public void toggleDanmaku() {
-        toggleDanmakuVisible();
-    }
-
     private void toggleDanmakuVisible() {
         danmakuVisible = !danmakuVisible;
         danmaku.setVisibility(danmakuVisible ? VISIBLE : GONE);

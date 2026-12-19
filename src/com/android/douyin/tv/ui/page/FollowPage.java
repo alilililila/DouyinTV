@@ -24,7 +24,6 @@ import com.android.douyin.tv.net.DouyinApi;
 import com.android.douyin.tv.ui.CreatorPanel;
 import com.android.douyin.tv.ui.DouyinLoader;
 import com.android.douyin.tv.ui.IconView;
-import com.android.douyin.tv.ui.InlinePlayer;
 import com.android.douyin.tv.ui.Ui;
 import com.android.douyin.tv.ui.VideoPage;
 import com.android.douyin.tv.ui.widget.CardGrid;
@@ -201,7 +200,7 @@ public class FollowPage extends ShellPage {
             if (idx < 0 || idx >= videos.size()) return;
             if (getContext() instanceof MainActivity) {
                 MainActivity m = (MainActivity) getContext();
-                m.playInline(new ArrayList<>(videos), idx, new FollowPager(), card.view);
+                m.playInlineFromCreator(new ArrayList<>(videos), idx, card.view);
             }
         });
         videoGrid.setOnNearEnd(this::loadMoreVideos);
@@ -450,12 +449,13 @@ public class FollowPage extends ShellPage {
         for (int i = 0; i < videos.size(); i++) cards.add(videoCard(videos.get(i), i));
         videoGrid.setData(cards);
         // 平板一屏宽、卡片列数多，首批视频少时只有一排滑不动；不够一屏时自动再补几页
-        if (videos.size() < 24) videoGrid.post(() -> {
-            if (videos.size() < 24 && autoLoadRounds < 6) {
-                autoLoadRounds++;
-                loadMoreVideos();
-            }
-        });
+        maybeAutoLoadMore();
+    }
+
+    private void maybeAutoLoadMore() {
+        if (videoGrid == null || videos.size() >= 24 || autoLoadRounds >= 3) return;
+        autoLoadRounds++;
+        videoGrid.post(this::loadMoreVideos);
     }
 
     private CardGrid.Card videoCard(Aweme a, int index) {
@@ -495,12 +495,7 @@ public class FollowPage extends ShellPage {
                 return;
             }
             videoGrid.append(add);
-            if (videos.size() < 24 && autoLoadRounds < 6) videoGrid.post(() -> {
-                if (videos.size() < 24 && autoLoadRounds < 6) {
-                    autoLoadRounds++;
-                    loadMoreVideos();
-                }
-            });
+            maybeAutoLoadMore();
         });
     }
 
@@ -524,26 +519,5 @@ public class FollowPage extends ShellPage {
     private void openCreatorPanel(Friend f) {
         ensureCreatorPanel();
         creatorPanel.toggle(f.secUid, f.name, f.avatar, -1);
-    }
-
-    /** 关注视频翻页：接口没有游标，用已见 id 去重，一次拿不到新内容就停。 */
-    private final class FollowPager implements InlinePlayer.Pager {
-        private boolean more = true;
-
-        @Override public boolean hasMore() {
-            return more;
-        }
-
-        @Override public List<Aweme> loadMore() throws Exception {
-            List<Aweme> fresh = App.get().api().followFeed(30);
-            List<Aweme> out = new ArrayList<>();
-            if (fresh != null) {
-                for (Aweme a : fresh) {
-                    if (a != null && a.id != null && !a.id.isEmpty() && seenVideoIds.add(a.id)) out.add(a);
-                }
-            }
-            more = !out.isEmpty();
-            return out;
-        }
     }
 }

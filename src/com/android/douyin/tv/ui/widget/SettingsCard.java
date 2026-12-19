@@ -102,7 +102,7 @@ public final class SettingsCard {
 
         addSectionTitle(parent, "播放");
         addSettingRow(parent, rows, "quality", "默认清晰度", SettingsCard::qualityLabel, row ->
-                TvDialog.choose(act, "默认清晰度", "视频源支持的清晰度会自动回退，改完当前这条立刻切",
+                TvDialog.choose(act, "默认清晰度", "视频源支持的清晰度会自动回退",
                         QUALITY_LABELS, qualityIndex(), row, idx -> {
                             App.get().store().setQuality(QUALITY_VALUES[idx]);
                             host.applyQualitySetting();

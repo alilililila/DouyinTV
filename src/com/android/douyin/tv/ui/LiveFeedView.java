@@ -141,12 +141,6 @@ public class LiveFeedView extends android.widget.FrameLayout {
             case "playpause":
                 togglePlay();
                 return true;
-            case "danmaku":
-                if (cur != null) cur.toggleDanmaku();
-                return true;
-            case "menu":
-                openPlaybackSettings(0);
-                return true;
             case "like":
                 flash("直播暂不支持遥控点赞");
                 return true;
@@ -155,9 +149,6 @@ public class LiveFeedView extends android.widget.FrameLayout {
                 return true;
             case "comments":
                 flash("直播暂不支持遥控发评论");
-                return true;
-            case "follow":
-                flash("直播暂不支持遥控关注");
                 return true;
             default:
                 return false;
