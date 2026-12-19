@@ -56,7 +56,7 @@ public final class ProfileCache {
         UserProfile saved = com.android.douyin.tv.App.get().store().cachedProfile(secUid);
         if (saved == null) return null;
         e = new Entry(saved, null);
-        CACHE.put(secUid, e);
+        store(secUid, e);
         return e;
     }
 
@@ -68,7 +68,14 @@ public final class ProfileCache {
         Entry old = CACHE.get(secUid);
         UserProfile keepProfile = profile != null ? profile : (old == null ? null : old.profile);
         DouyinApi.AwemePage keepPage = page != null ? page : (old == null ? null : old.page);
-        if (old == null && CACHE.size() >= MAX_ENTRIES) {
+        store(secUid, new Entry(keepProfile, keepPage));
+        if (profile != null) {
+            com.android.douyin.tv.App.get().store().cacheProfile(secUid, keepProfile);
+        }
+    }
+
+    private static void store(String key, Entry e) {
+        if (!CACHE.containsKey(key) && CACHE.size() >= MAX_ENTRIES) {
             String oldest = null;
             long oldestAt = Long.MAX_VALUE;
             for (Map.Entry<String, Entry> en : CACHE.entrySet()) {
@@ -79,10 +86,7 @@ public final class ProfileCache {
             }
             if (oldest != null) CACHE.remove(oldest);
         }
-        CACHE.put(secUid, new Entry(keepProfile, keepPage));
-        if (profile != null) {
-            com.android.douyin.tv.App.get().store().cacheProfile(secUid, keepProfile);
-        }
+        CACHE.put(key, e);
     }
 
     /** 两个接口都没拿到东西：记一笔，短时间内别再来。 */
