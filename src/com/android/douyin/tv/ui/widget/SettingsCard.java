@@ -146,10 +146,10 @@ public final class SettingsCard {
                                         () -> App.get().store().filterPortrait() ? "开启" : "关闭");
                             });
                 });
-        addSettingRow(parent, rows, "img_feed", "播放流显示图文",
+        addSettingRow(parent, rows, "img_feed", "显示图文内容",
                 () -> App.get().store().imagesInFeed() ? "开启" : "关闭", row -> {
                     boolean on = App.get().store().imagesInFeed();
-                    TvDialog.choose(act, "播放流显示图文",
+                    TvDialog.choose(act, "显示图文内容",
                             "打开后推荐与关注流里会夹着图文作品，左右可切图",
                             new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
                                 App.get().store().setImagesInFeed(idx == 0);

@@ -753,7 +753,7 @@ public class VideoPage extends FrameLayout {
 
             @Override public void onOpenChanged(boolean open) {
                 if (open) {
-                    applyCommentLayout(true);
+                    applyCommentLayout(true, !instantPanelLayout);
                     if (actions != null) actions.onSidePanelChanged(true);
                     return;
                 }
@@ -792,7 +792,10 @@ public class VideoPage extends FrameLayout {
     /** 从创作者作品返回后恢复侧栏。 */
     public void restoreCreatorPanel() {
         if (isCreatorOpen()) return;
-        if (creatorPanel == null || !creatorPanel.reopen()) openCreatorPanel();
+        instantPanelLayout = true;
+        boolean restored = creatorPanel != null && creatorPanel.reopen();
+        instantPanelLayout = false;
+        if (!restored) openCreatorPanel();
     }
 
     /** 点了面板里的作品，要立刻进全屏：面板不播滑出动画，画面当场复位。 */
@@ -2399,7 +2402,13 @@ public class VideoPage extends FrameLayout {
      * 触屏版右侧面板（评论 / 创作者 / 合集）开合时，把画面、底部标题、进度条都收进左侧区域，
      * 并通知宿主把顶部菜单也一起收窄。电视版是悬浮卡片，压在画面上不需要收缩。
      */
+    private boolean instantPanelLayout;
+
     private void applyCommentLayout(boolean open) {
+        applyCommentLayout(open, true);
+    }
+
+    private void applyCommentLayout(boolean open, boolean animate) {
         if (!Ui.hasTouch(getContext())) return;
         final int sw = getResources().getDisplayMetrics().widthPixels;
         final int from = mediaClipWidth > 0 ? mediaClipWidth : sw;
@@ -2412,7 +2421,7 @@ public class VideoPage extends FrameLayout {
             layoutAnim = null;          // 先摘掉，旧动画的收尾不再改尺寸
             old.cancel();
         }
-        if (from == to) {
+        if (from == to || !animate) {
             mediaClipWidth = open ? to : -1;
             layoutMedia();
             return;
