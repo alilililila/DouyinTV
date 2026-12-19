@@ -178,7 +178,7 @@ public class CreatorPanel extends FrameLayout {
         Context c = getContext();
         body.removeAllViews();
         ProfileHeader header = new ProfileHeader(c);
-        header.setLoadingBackground(panelBackground(c));
+        header.setSheetBackgroundColor(panelBackground(c));
         header.bind(fallbackName, fallbackAvatar, "", "", -1, -1, fallbackFans,
                 "", "", "");
         body.addView(header, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 14)));

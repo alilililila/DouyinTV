@@ -79,7 +79,7 @@ public class LiveRoom {
         }
     }
 
-    public String[] urlList(String qualityKey, boolean preferFlv) {
+    public String[] urlList(String qualityKey) {
         List<String> flvs = new ArrayList<>();
         List<String> hlss = new ArrayList<>();
         String qHls = qualityKey != null && !"auto".equals(qualityKey) ? hlsMap.get(qualityKey) : null;
@@ -94,14 +94,12 @@ public class LiveRoom {
         addUnique(hlss, hlsUrl);
         for (String u : hlsMap.values()) addUnique(hlss, u);
 
-        // 交替排列首选协议与备用协议（FLV/HLS），避免某条协议域名慢或失效时连续重试多条同协议浪费十几秒
-        List<String> primary = preferFlv ? flvs : hlss;
-        List<String> secondary = preferFlv ? hlss : flvs;
+        // FLV 低延迟优先，HLS 作为备用交替排入；失败时按顺序自动切协议，不再单独设置优先项
         List<String> out = new ArrayList<>();
-        int max = Math.max(primary.size(), secondary.size());
+        int max = Math.max(flvs.size(), hlss.size());
         for (int i = 0; i < max && out.size() < 4; i++) {
-            if (i < primary.size()) addUnique(out, primary.get(i));
-            if (out.size() < 4 && i < secondary.size()) addUnique(out, secondary.get(i));
+            if (i < flvs.size()) addUnique(out, flvs.get(i));
+            if (out.size() < 4 && i < hlss.size()) addUnique(out, hlss.get(i));
         }
         return out.toArray(new String[0]);
     }

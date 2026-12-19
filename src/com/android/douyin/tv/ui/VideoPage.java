@@ -1432,6 +1432,11 @@ public class VideoPage extends FrameLayout {
             tp.leftMargin = Ui.dp(c, 6);
             nameRow.addView(tagBadge(c, "作者", Ui.VIDEO_ACCENT, 0xFFFFFFFF), tp);
         }
+        if (ci.pinned && !isReply) {
+            LinearLayout.LayoutParams tp = Ui.lpm(-2, -2);
+            tp.leftMargin = Ui.dp(c, 6);
+            nameRow.addView(tagBadge(c, "置顶", 0x24F6F4EF, 0xFFF6F4EF), tp);
+        }
         text.addView(nameRow);
 
         String bodyText = ci.text == null ? "" : ci.text;
@@ -1746,7 +1751,7 @@ public class VideoPage extends FrameLayout {
             if (hasFocus) resetChromeTimeout();
         });
         controlButtons.add(button);
-        col.addView(button, Ui.margin(-2, -2, 0, Ui.dp(context, 7), 0, 0));
+        col.addView(button, Ui.margin(-2, -2, 0, Ui.dp(context, 9), 0, 0));
         return button;
     }
 

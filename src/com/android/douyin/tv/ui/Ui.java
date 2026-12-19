@@ -17,8 +17,6 @@ import android.widget.TextView;
  * 深炭绿黑背景 + 分层通透质感 + 标志亮绿高亮（#C6ED92）；聚焦元素变成亮绿实底配深墨字。
  */
 public final class Ui {
-    public static final int THEME_DARK = 0, THEME_LIGHT = 1, THEME_SYSTEM = 2;
-    public static final String[] THEME_LABELS = {"深色", "浅色", "跟随系统"};
     public static final int VIDEO_TEXT = 0xFFF5F7F6;
     public static final int VIDEO_MUTED = 0xFFD1D9D5;
     public static final int VIDEO_ACCENT = 0xFFFF4D6D;
@@ -30,46 +28,28 @@ public final class Ui {
     public static int TEXT, TEXT_2, TEXT_3, TEXT_4, SKELETON;
     public static int FOCUS_FILL, ON_FOCUS, FOCUS_RING;
 
-    static { setPalette(false); }
+    static { setPalette(); }
 
-    public static int themeMode(Context context) {
-        int mode = context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getInt("theme_v2", THEME_DARK);
-        return mode >= THEME_DARK && mode <= THEME_SYSTEM ? mode : THEME_DARK;
-    }
-
-    public static void applyTheme(Context context) {
-        int mode = themeMode(context);
-        int system = context.getResources().getConfiguration().uiMode
-                & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
-        setPalette(mode == THEME_LIGHT || (mode == THEME_SYSTEM
-                && system == android.content.res.Configuration.UI_MODE_NIGHT_NO));
-    }
-
-    public static void saveTheme(Context context, int mode) {
-        context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putInt("theme_v2", mode).apply();
-    }
-
-    private static void setPalette(boolean light) {
-        BG = GROUPED_BG = light ? 0xFFF2F2F7 : 0xFF0D1110;
-        SURFACE = ELEVATED = light ? 0xFFFFFFFF : 0xFF191F1D;
-        SURFACE_2 = light ? 0xFFF2F3F5 : 0xFF232B28;
-        SURFACE_3 = light ? 0xFFE7E8EC : 0xFF2E3833;
-        FILL = light ? 0x14000000 : 0x1FFFFFFF;
-        SEPARATOR = light ? 0x333C3C43 : 0x22FFFFFF;
-        FILL_2 = light ? 0x0A000000 : 0x15FFFFFF;
-        // 强调色由绿改白：深色主题用纯白，浅色主题改近黑以保证白底可见
-        PRIMARY = light ? 0xFF1C1C1E : 0xFFFFFFFF;
-        PRIMARY_DIM = light ? 0xFF3A3A3C : 0xFFBFBFBF;
-        ACCENT_TEXT = light ? 0xFF1C1C1E : 0xFFFFFFFF;
-        TINT_PRIMARY = light ? 0x141C1C1E : 0x1FFFFFFF;
-        ON_ACCENT = light ? 0xFFFFFFFF : 0xFF000000;
-        ACCENT = light ? 0xFF1C1C1E : 0xFFFFFFFF;
-        GOLD = light ? 0xFFB07A14 : 0xFFE8B65A;
-        TEXT = light ? 0xFF1C1C1E : VIDEO_TEXT;
-        TEXT_2 = light ? 0xFF55555A : 0xFFBFC8C4;
-        TEXT_3 = light ? 0xFF8A8A8E : 0xFF8A938F;
-        TEXT_4 = light ? 0xFFB0B0B5 : 0xFF6E756F;
-        SKELETON = light ? 0xFFE3E3E8 : 0xFF252929;
+    private static void setPalette() {
+        BG = GROUPED_BG = 0xFF0D1110;
+        SURFACE = ELEVATED = 0xFF191F1D;
+        SURFACE_2 = 0xFF232B28;
+        SURFACE_3 = 0xFF2E3833;
+        FILL = 0x1FFFFFFF;
+        SEPARATOR = 0x22FFFFFF;
+        FILL_2 = 0x15FFFFFF;
+        PRIMARY = 0xFFFFFFFF;
+        PRIMARY_DIM = 0xFFBFBFBF;
+        ACCENT_TEXT = 0xFFFFFFFF;
+        TINT_PRIMARY = 0x1FFFFFFF;
+        ON_ACCENT = 0xFF000000;
+        ACCENT = 0xFFFFFFFF;
+        GOLD = 0xFFE8B65A;
+        TEXT = VIDEO_TEXT;
+        TEXT_2 = 0xFFBFC8C4;
+        TEXT_3 = 0xFF8A938F;
+        TEXT_4 = 0xFF6E756F;
+        SKELETON = 0xFF252929;
         FOCUS_FILL = PRIMARY;
         ON_FOCUS = ON_ACCENT;
         FOCUS_RING = PRIMARY;

@@ -48,9 +48,6 @@ public final class SettingsCard {
 
     private static final String[] QUALITY_LABELS = {"最高画质", "1080P 超清", "720P 高清", "540P 标清"};
     private static final String[] QUALITY_VALUES = {"auto", "1080p", "720p", "540p"};
-    private static final String[] LIVE_Q_KEYS = {"auto", "FULL_HD1", "HD1", "SD1", "SD2"};
-    private static final String[] LIVE_Q_LABELS = {"自动", "原画", "超清", "高清", "标清"};
-    private static final String[] LIVE_PROTOS = {"HLS 优先", "FLV 优先"};
     /** 弹幕不透明度选项，和 DanmakuView.ALPHAS 一一对应。 */
     private static final String[] DM_ALPHA_LABELS = {"10%", "20%", "30%", "40%", "50%",
             "60%", "70%", "80%", "90%", "100%"};
@@ -137,18 +134,6 @@ public final class SettingsCard {
                             refreshSettingsValue(row,
                                     () -> VideoPage.seekModeLabel(App.get().store().seekMode()));
                         }));
-        addSettingRow(parent, rows, "live_q", "直播清晰度",
-                () -> LIVE_Q_LABELS[liveQualityIndex()], row ->
-                TvDialog.choose(act, "直播清晰度", null, LIVE_Q_LABELS, liveQualityIndex(), row, idx -> {
-                    App.get().store().setLiveQuality(LIVE_Q_KEYS[idx]);
-                    refreshSettingsValue(row, () -> LIVE_Q_LABELS[liveQualityIndex()]);
-                }));
-        addSettingRow(parent, rows, "live_proto", "拉流协议",
-                () -> LIVE_PROTOS[liveProtoIndex()], row ->
-                TvDialog.choose(act, "拉流协议", null, LIVE_PROTOS, liveProtoIndex(), row, idx -> {
-                    App.get().store().setLiveProtocol(idx);
-                    refreshSettingsValue(row, () -> LIVE_PROTOS[liveProtoIndex()]);
-                }));
         addSettingRow(parent, rows, "sync_history", "上报已看记录给抖音",
                 () -> App.get().store().syncWatchHistory() ? "开启" : "关闭", row -> {
                     boolean on = App.get().store().syncWatchHistory();
@@ -240,7 +225,7 @@ public final class SettingsCard {
                             App.get().store().setTextScaleIndex(idx);
                             Ui.adaptScreen(act);
                             if (act instanceof MainActivity) {
-                                ((MainActivity) act).applyThemeInPlace("text_scale");
+                                ((MainActivity) act).rebuildInPlace("text_scale");
                             } else {
                                 act.recreate();
                             }
@@ -254,17 +239,6 @@ public final class SettingsCard {
                             host.rebuildPage();
                             refreshSettingsValue(row, () -> Ui.CARD_SIZE_LABELS[Ui.cardSizeIndex()]);
                         }));
-        addSettingRow(parent, rows, "theme", "界面主题",
-                () -> Ui.THEME_LABELS[Ui.themeMode(c)], row ->
-                TvDialog.choose(act, "界面主题", null, Ui.THEME_LABELS, Ui.themeMode(c), row, mode -> {
-                    if (mode == Ui.themeMode(c)) return;
-                    Ui.saveTheme(c, mode);
-                    if (act instanceof MainActivity) {
-                        ((MainActivity) act).applyThemeInPlace("theme");
-                    } else {
-                        act.recreate();
-                    }
-                }));
         addSettingRow(parent, rows, "cache", "图片与视频缓存",
                 () -> formatMb(Images.usedBytes() + VideoCache.diskUsage(c))
                         + "（图片 " + Images.cacheCount() + " 张）",
@@ -343,17 +317,6 @@ public final class SettingsCard {
 
     private static String qualityLabel() {
         return QUALITY_LABELS[qualityIndex()];
-    }
-
-    private static int liveQualityIndex() {
-        String q = App.get().store().liveQuality();
-        for (int i = 0; i < LIVE_Q_KEYS.length; i++) if (LIVE_Q_KEYS[i].equals(q)) return i;
-        return 0;
-    }
-
-    private static int liveProtoIndex() {
-        int v = App.get().store().liveProtocol();
-        return v >= 0 && v < LIVE_PROTOS.length ? v : 0;
     }
 
     private static String formatMb(long bytes) {

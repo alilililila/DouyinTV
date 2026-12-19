@@ -382,7 +382,7 @@ public class LivePageView extends FrameLayout {
         controlButtons.add(button);
         // 触屏版右栏竖排：靠上下间距分开；电视版底部横排：靠左右间距
         row.addView(button, touchUi
-                ? Ui.margin(-2, -2, 0, Ui.dp(context, 10), 0, 0)
+                ? Ui.margin(-2, -2, 0, Ui.dp(context, 9), 0, 0)
                 : Ui.margin(-2, -2, 0, 0, Ui.dp(context, 14), 0));
         return button;
     }
@@ -466,7 +466,7 @@ public class LivePageView extends FrameLayout {
         cancelTimeouts();
         hideLoadingSpinner();
         releasePlayer();
-        urls = room.urlList(App.get().store().liveQuality(), App.get().store().liveProtocol() == 1);
+        urls = room.urlList(App.get().store().liveQuality());
         urlIndex = 0;
         failed = false;
         error.setVisibility(GONE);
@@ -685,7 +685,7 @@ public class LivePageView extends FrameLayout {
         titleView.setText(r.title == null || r.title.isEmpty() ? "正在直播" : r.title);
         viewersView.setText(r.viewers > 0 ? Ui.count(r.viewers) + " 人看" : "");
         resetSurface();
-        urls = r.urlList(App.get().store().liveQuality(), App.get().store().liveProtocol() == 1);
+        urls = r.urlList(App.get().store().liveQuality());
         urlIndex = 0;
         applyDanmakuSettings();
         danmaku.setVisibility(danmakuVisible ? VISIBLE : GONE);

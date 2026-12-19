@@ -511,8 +511,6 @@ public class LiveFeedView extends android.widget.FrameLayout {
         final String[] qKeys = {"auto", "FULL_HD1", "HD1", "SD1", "SD2"};
         final String[] qLabels = {"自动", "原画", "超清", "高清", "标清"};
         final int curQ = Math.max(0, java.util.Arrays.asList(qKeys).indexOf(com.android.douyin.tv.App.get().store().liveQuality()));
-        final String[] protos = {"HLS 优先", "FLV 优先"};
-        final int curP = Math.max(0, Math.min(1, com.android.douyin.tv.App.get().store().liveProtocol()));
         final String[] gainLabels = {"关闭（0dB）", "+6dB", "+9dB", "+12dB"};
         final int[] gainValues = {0, 6, 9, 12};
         int curGainIdx = 0;
@@ -520,7 +518,6 @@ public class LiveFeedView extends android.widget.FrameLayout {
         final int curGain = curGainIdx;
         String[] rows = {
                 "直播清晰度\t" + qLabels[curQ],
-                "拉流协议\t" + protos[curP],
                 "音量增强\t" + gainLabels[curGain],
                 "弹幕设置\t" + (DanmakuView.enabled() ? "已开启" : "已关闭"),
                 "重连当前直播"
@@ -537,27 +534,18 @@ public class LiveFeedView extends android.widget.FrameLayout {
                                     openPlaybackSettings(0);
                                 }, () -> openPlaybackSettings(0));
                     } else if (idx == 1) {
-                        com.android.douyin.tv.ui.widget.TvDialog.options(act, "拉流协议", null,
-                                protos, curP, curP, null, k -> {
-                                    if (k != curP) {
-                                        com.android.douyin.tv.App.get().store().setLiveProtocol(k);
-                                        pages[curSlot].reloadStream();
-                                    }
-                                    openPlaybackSettings(1);
-                                }, () -> openPlaybackSettings(1));
-                    } else if (idx == 2) {
                         com.android.douyin.tv.ui.widget.TvDialog.options(act, "直播音量增强", null,
                                 gainLabels, curGain, curGain, null, k -> {
                                     if (k != curGain) {
                                         com.android.douyin.tv.App.get().store().setLiveAudioGainDb(gainValues[k]);
                                         refreshAudioGainSettings();
                                     }
-                                    openPlaybackSettings(2);
-                                }, () -> openPlaybackSettings(2));
-                    } else if (idx == 3) {
+                                    openPlaybackSettings(1);
+                                }, () -> openPlaybackSettings(1));
+                    } else if (idx == 2) {
                         PlayerOverlays.openDanmakuSettings(act, null,
                                 LiveFeedView.this::refreshDanmakuSettings,
-                                () -> openPlaybackSettings(3));
+                                () -> openPlaybackSettings(2));
                     } else {
                         pages[curSlot].reloadStream();
                         flash("正在重连直播…");

@@ -35,7 +35,6 @@ public class ProfileHeader extends LinearLayout {
     private final TextView[] statNums = new TextView[3];
     private final LinearLayout tagRow;
     private final LinearLayout idRow;
-    private final View scrim;
     private final RoundFrame sheet;
 
     public ProfileHeader(Context c) {
@@ -51,7 +50,7 @@ public class ProfileHeader extends LinearLayout {
         coverView = new ImageView(c);
         coverView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         coverBox.addView(coverView, new FrameLayout.LayoutParams(-1, coverH));
-        scrim = new View(c);
+        View scrim = new View(c);
         // 只在底部压一点淡黑，保证白字看得清，又不遮住背景图
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
                 new int[]{0x80000000, 0x26000000, 0x00000000}));
@@ -134,11 +133,8 @@ public class ProfileHeader extends LinearLayout {
         addView(sheet, sheetLp);
     }
 
-    /** 加载占位态：封面、资料卡和侧栏统一成同一底色，避免出现三段色。 */
-    public void setLoadingBackground(int color) {
-        coverBox.setBackgroundColor(color);
-        coverView.setVisibility(GONE);
-        scrim.setVisibility(GONE);
+    /** 加载占位时把中间资料卡设成和侧栏一样的底色。 */
+    public void setSheetBackgroundColor(int color) {
         sheet.setBackgroundColor(color);
     }
 

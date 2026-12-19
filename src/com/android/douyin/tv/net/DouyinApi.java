@@ -1164,6 +1164,8 @@ public final class DouyinApi {
                 || c.optInt("label_type", 0) == 1
                 || (authorUid != null && !authorUid.isEmpty() && authorUid.equals(uid))
                 || (authorSecUid != null && !authorSecUid.isEmpty() && authorSecUid.equals(secUid));
+        item.pinned = c.optInt("stick_position", 0) > 0
+                || c.optBoolean("is_top", false) || c.optBoolean("is_sticky", false);
         item.replyToUserName = c.optString("reply_to_username", "").trim();
         return item;
     }

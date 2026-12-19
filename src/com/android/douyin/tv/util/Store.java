@@ -423,14 +423,6 @@ public final class Store {
         prefs.edit().putString("live_quality", q).apply();
     }
 
-    public int liveProtocol() {
-        return prefs.getInt("live_protocol_v2", 1);
-    }
-
-    public void setLiveProtocol(int mode) {
-        prefs.edit().putInt("live_protocol_v2", mode).apply();
-    }
-
     /** 直播音量增强（dB）：上游默认 +6dB，与短视频响度对齐。 */
     public int liveAudioGainDb() {
         int v = prefs.getInt("live_audio_gain_db", 6);

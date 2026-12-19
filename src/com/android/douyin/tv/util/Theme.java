@@ -31,7 +31,6 @@ public final class Theme {
 
     public static void applyWindow(Activity a) {
         com.android.douyin.tv.ui.Ui.adaptScreen(a);
-        com.android.douyin.tv.ui.Ui.applyTheme(a);
         Window w = a.getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         com.android.douyin.tv.compat.Compat.transparentBars(w);

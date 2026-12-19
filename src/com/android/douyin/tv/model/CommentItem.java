@@ -17,6 +17,8 @@ public class CommentItem {
     public String ipLabel = "";
     /** 评论人就是视频作者（接口给了「作者」标签，或 uid 与视频作者一致）。 */
     public boolean isAuthor;
+    /** 是否置顶评论。 */
+    public boolean pinned;
     /** 二级回复里「回复 @xxx」的对象昵称。 */
     public String replyToUserName = "";
     /** 接口随一级评论一起返回的前几条回复，展开时先垫着，不够再拉二级接口。 */

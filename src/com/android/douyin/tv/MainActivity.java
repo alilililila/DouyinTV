@@ -683,8 +683,8 @@ public class MainActivity extends Activity implements FeedView.Host {
         page.onShow();
     }
 
-    /** 原地平滑切换主题色板并保持设置页焦点，避免 Activity recreate 黑屏闪烁。 */
-    public void applyThemeInPlace(final String focusKey) {
+    /** 原地重建界面并保持设置页焦点（例如改字号大小），避免 Activity recreate 黑屏闪烁。 */
+    public void rebuildInPlace(final String focusKey) {
         if (root == null) {
             recreate();
             return;
