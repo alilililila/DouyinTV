@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.android.douyin.tv.model.Aweme;
+import com.android.douyin.tv.model.UserProfile;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -137,11 +138,28 @@ public final class Store {
         });
     }
 
+    /** 创作者资料/个人主页头部（含背景图和头像地址）本地长缓存，和列表缓存一样不过期。 */
+    public UserProfile cachedProfile(String name) {
+        try {
+            String s = prefs.getString("profile_" + name, "");
+            return s.isEmpty() ? null : UserProfile.from(new JSONObject(s));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public void cacheProfile(String name, UserProfile p) {
+        if (name == null || name.isEmpty() || p == null) return;
+        prefs.edit().putString("profile_" + name, p.toJson().toString()).apply();
+    }
+
     public void clearListCache() {
         // 先同步清内存里的 prefs，避免换号后立刻 hydrate 读到上一个号；再排进写队列清掉可能还在排队的旧写入
-        prefs.edit().remove("list_works").remove("list_likes").remove("list_collects").apply();
+        prefs.edit().remove("list_works").remove("list_likes").remove("list_collects")
+                .remove("profile_self").apply();
         RECENT_EXEC.execute(() -> prefs.edit()
-                .remove("list_works").remove("list_likes").remove("list_collects").apply());
+                .remove("list_works").remove("list_likes").remove("list_collects")
+                .remove("profile_self").apply());
     }
 
     private Aweme parseAweme(JSONObject o) {

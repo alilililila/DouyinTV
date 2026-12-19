@@ -48,11 +48,15 @@ public final class ProfileCache {
     public static synchronized Entry get(String secUid) {
         if (secUid == null || secUid.isEmpty()) return null;
         Entry e = CACHE.get(secUid);
-        if (e == null) return null;
-        if (System.currentTimeMillis() - e.at > TTL_MS) {
+        if (e != null) {
+            if (System.currentTimeMillis() - e.at <= TTL_MS) return e;
             CACHE.remove(secUid);
-            return null;
         }
+        // 内存过期后回落到本地长缓存：资料/背景图立刻显示，作品页缺的再补拉
+        UserProfile saved = com.android.douyin.tv.App.get().store().cachedProfile(secUid);
+        if (saved == null) return null;
+        e = new Entry(saved, null);
+        CACHE.put(secUid, e);
         return e;
     }
 
@@ -76,6 +80,9 @@ public final class ProfileCache {
             if (oldest != null) CACHE.remove(oldest);
         }
         CACHE.put(secUid, new Entry(keepProfile, keepPage));
+        if (profile != null) {
+            com.android.douyin.tv.App.get().store().cacheProfile(secUid, keepProfile);
+        }
     }
 
     /** 两个接口都没拿到东西：记一笔，短时间内别再来。 */

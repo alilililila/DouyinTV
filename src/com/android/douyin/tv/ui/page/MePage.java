@@ -899,6 +899,11 @@ public class MePage extends ShellPage {
 
     private void loadProfile() {
         if (!logged() || profile != null || profileLoading) return;
+        profile = App.get().store().cachedProfile("self");
+        if (profile != null) {
+            secUid = profile.secUid;
+            paintProfile();
+        }
         profileLoading = true;
         int generation = accountGeneration;
         Async.run(() -> UserProfile.from(App.get().api().selfUser()), (value, error) -> {
@@ -909,6 +914,7 @@ public class MePage extends ShellPage {
                 secUid = value.secUid;
                 if (!value.nickname.isEmpty()) App.get().store().setAccountName(value.nickname);
                 if (!value.avatar.isEmpty()) App.get().store().setAccountAvatar(value.avatar);
+                App.get().store().cacheProfile("self", value);
                 paintProfile();
             }
             if (hydrateTab(activeTab)) renderContent();

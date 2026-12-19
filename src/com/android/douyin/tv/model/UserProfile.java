@@ -58,6 +58,26 @@ public class UserProfile {
         return p;
     }
 
+    public JSONObject toJson() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("sec_uid", secUid);
+            o.put("nickname", nickname);
+            o.put("signature", signature);
+            o.put("avatar_url", avatar);
+            o.put("cover_url", cover);
+            o.put("unique_id", uniqueId);
+            o.put("ip_location", ip);
+            o.put("gender", "男".equals(gender) ? 1 : "女".equals(gender) ? 2 : 0);
+            o.put("follower_count", followers);
+            o.put("following_count", following);
+            o.put("aweme_count", awemes);
+            o.put("total_favorited", likes);
+        } catch (Exception ignored) {
+        }
+        return o;
+    }
+
     /** 背景图字段可能是 url_list 数组、对象或字符串，统一取出第一个 http 链接。 */
     private static String firstUrl(Object v) {
         if (v instanceof JSONObject) {

@@ -112,12 +112,12 @@ public class CreatorPanel extends FrameLayout {
         slideIn();
         if (!wasOpen && listener != null) listener.onOpenChanged(true);
         ProfileCache.Entry cached = ProfileCache.get(id);
-        if (cached != null && cached.complete()) {
-            // 缓存已完整：直接画结果，不再先铺一遍加载态再立刻拆掉重建
+        if (cached != null && cached.profile != null) {
             render(id, cached.profile, cached.page);
-            return;
+        } else {
+            renderLoading();
         }
-        renderLoading();
+        if (cached != null && cached.complete()) return;
         ProfileCache.fetch(id, (resolved, p, page) -> {
             if (!open || !resolved.equals(secUid)) return;
             render(resolved, p, page);
@@ -238,6 +238,7 @@ public class CreatorPanel extends FrameLayout {
         loadingMore = false;
 
         if (posts.isEmpty()) {
+            if (page == null) return; // 只有资料长缓存、作品还在补拉，不显示空提示
             TextView empty = Ui.text(c, "这个作者暂时没有可播放的作品", 13, Ui.TEXT_3, false);
             body.addView(empty, Ui.margin(-1, -2, Ui.dp(c, 22), Ui.dp(c, 10), Ui.dp(c, 22), 0));
             return;
