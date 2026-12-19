@@ -151,7 +151,7 @@ public class CreatorPanel extends FrameLayout {
             setVisibility(VISIBLE);
             return;
         }
-        int w = getWidth() > 0 ? getWidth() : panelWidth(getContext());
+        int w = panelWidth(getContext());
         setTranslationX(w);
         setVisibility(VISIBLE);
         animate().translationX(0f).setDuration(PANEL_ANIM_MS)
@@ -165,7 +165,7 @@ public class CreatorPanel extends FrameLayout {
             setVisibility(GONE);
             return;
         }
-        int w = getWidth() > 0 ? getWidth() : panelWidth(getContext());
+        int w = panelWidth(getContext());
         animate().translationX(w).setDuration(PANEL_ANIM_MS)
                 .setInterpolator(new DecelerateInterpolator())
                 .withEndAction(() -> {

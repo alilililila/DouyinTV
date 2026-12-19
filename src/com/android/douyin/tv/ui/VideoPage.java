@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.TextureView;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -650,6 +651,7 @@ public class VideoPage extends FrameLayout {
         if (isCreatorOpen()) closeCreatorPanel();
         if (mixOpen) closeMixPanel();
         ensureCommentPanel();
+        refreshSidePanelGeometry();
         applyCommentLayout(true);
         commentsOpen = true;
         hideChrome();
@@ -726,6 +728,28 @@ public class VideoPage extends FrameLayout {
         return Ui.hasTouch(c) && sidePanelWidth() >= sw;
     }
 
+    /** 横竖屏切换或侧栏复用后，按当前屏宽刷新所有侧栏的宽度和顶部让位。 */
+    private void refreshSidePanelGeometry() {
+        Context c = getContext();
+        int w = sidePanelWidth();
+        boolean touch = Ui.hasTouch(c);
+        for (View panel : new View[]{commentPanel, mixPanel, creatorPanel}) {
+            if (panel == null) continue;
+            ViewGroup.LayoutParams lp = panel.getLayoutParams();
+            if (lp instanceof FrameLayout.LayoutParams && lp.width != w) {
+                lp.width = w;
+                panel.setLayoutParams(lp);
+            }
+        }
+        if (commentPanel != null && touch && commentPanel.getChildCount() > 0) {
+            Ui.padding(commentPanel.getChildAt(0), Ui.dp(c, 16),
+                    Ui.dp(c, panelCoversScreen() ? 66 : 10), Ui.dp(c, 16), Ui.dp(c, 8));
+        }
+        if (mixBody != null && touch) {
+            Ui.padding(mixBody, 0, Ui.dp(c, panelCoversScreen() ? 56 : 0), 0, Ui.dp(c, 24));
+        }
+    }
+
     private void ensureCreatorPanel() {
         if (creatorPanel != null) return;
         creatorPanel = new CreatorPanel(getContext(), new CreatorPanel.Listener() {
@@ -762,6 +786,7 @@ public class VideoPage extends FrameLayout {
         if (commentsOpen) closeComments();
         if (mixOpen) closeMixPanel();
         ensureCreatorPanel();
+        refreshSidePanelGeometry();
         creatorPanel.open(secUid, a == null ? "" : a.authorName,
                 a == null ? "" : a.authorAvatar,
                 a != null && a.authorFollowerCount > 0 ? a.authorFollowerCount : -1);
@@ -831,6 +856,7 @@ public class VideoPage extends FrameLayout {
         if (commentsOpen) closeComments();
         if (isCreatorOpen()) closeCreatorPanel();
         ensureMixPanel();
+        refreshSidePanelGeometry();
         mixOpen = true;
         mixFocusPending = !Ui.hasTouch(getContext());
         mixPlayingName = a.mixName == null ? "" : a.mixName.trim();
@@ -2496,7 +2522,7 @@ public class VideoPage extends FrameLayout {
             panel.setVisibility(in ? VISIBLE : GONE);
             return;
         }
-        int w = panel.getWidth() > 0 ? panel.getWidth() : sidePanelWidth();
+        int w = sidePanelWidth();
         if (in) {
             panel.setTranslationX(w);
             panel.setVisibility(VISIBLE);
@@ -2531,6 +2557,7 @@ public class VideoPage extends FrameLayout {
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
+        refreshSidePanelGeometry();
         if (player != null) applyVideoSize(player.getVideoSize());
         // player 已有但尺寸回调还没到（或刚记录下 item 宽高）时也要按缓存宽高重新适配
         fitMedia(videoW, videoH);

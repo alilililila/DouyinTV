@@ -339,7 +339,7 @@ public class MainActivity extends Activity implements FeedView.Host {
             com.android.douyin.tv.compat.Compat.noFocusHighlight(tab);
             Ui.padding(tab, 18, 0, 18, 0);
 
-            TextView label = Ui.text(this, TAB_NAMES[i], 14, Ui.TEXT_2, false);
+            TextView label = Ui.text(this, TAB_NAMES[i], 14.5f, Ui.TEXT_2, false);
             label.setSingleLine(true);
             label.setGravity(Gravity.CENTER);
             label.setShadowLayer(Ui.dp(this, 3), 0, Ui.dp(this, 1), 0x66000000);
