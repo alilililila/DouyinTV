@@ -431,7 +431,7 @@ public class VideoPage extends FrameLayout {
         addView(bottomGrad, new LayoutParams(LayoutParams.MATCH_PARENT, 1, Gravity.BOTTOM));
 
         danmaku = new DanmakuView(c);
-        danmaku.setTopInsetPx(Ui.dp(c, 58));
+        danmaku.setTopInsetPx(Ui.dp(c, 57));
         addView(danmaku, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         spinner = new DouyinLoader(c);

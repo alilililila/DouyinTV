@@ -635,6 +635,8 @@ public final class Ui {
         private com.android.douyin.tv.ui.widget.RoundFrame avatarBox;
         private android.widget.ImageView avatarView;
         private boolean active;
+        /** 调用过 hideLabel() 后一直不显示文字（包括遥控器焦点/重绘时）。 */
+        private boolean hideText;
         /** 点亮时用的颜色：0 表示默认（点赞红）；收藏传金星色。 */
         private int activeColor;
         private int focusColorOverride;
@@ -704,6 +706,7 @@ public final class Ui {
 
         /** 只留图标：把下面那行文字收掉，按钮不会再被文字撑高（触摸版右侧栏用）。 */
         public void hideLabel() {
+            hideText = true;
             label.setVisibility(GONE);
         }
 
@@ -742,7 +745,7 @@ public final class Ui {
             setBackground(null);
             com.android.douyin.tv.compat.Compat.translationZ(this, 0f);
 
-            boolean hasText = label.getText() != null && label.getText().length() > 0;
+            boolean hasText = !hideText && label.getText() != null && label.getText().length() > 0;
             label.setVisibility(hasText ? VISIBLE : GONE);
 
             if (overlay && iconBadge != null) {

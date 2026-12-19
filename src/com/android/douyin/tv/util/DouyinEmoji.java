@@ -71,7 +71,9 @@ public final class DouyinEmoji {
         put("瓢虫", "🐞"); put("足球", "⚽"); put("篮球", "🏀"); put("菜刀", "🔪"); put("刀", "🔪");
         put("敲打", "🔨"); put("嘴唇", "👄"); put("嘴唇印", "💋"); put("钥匙", "🔑"); put("锁", "🔒");
         // 补充常见抖音评论表情（仍只用 Android 4.4 自带字体能显示的字符）
-        put("看", "👀"); put("黑脸", "🌚");
+        put("看", "👀"); put("黑脸", "🌚"); put("哭哭", "😭");
+        // 🤩 是 Unicode 10 / Android 9 才有，新系统用星星眼，老系统退回 😲
+        put("惊喜", android.os.Build.VERSION.SDK_INT >= 28 ? "🤩" : "😲");
         // 🤷 是 Unicode 9 才有，新系统用原版摊手，老系统退回 😅 免得显示方块
         put("摊手", android.os.Build.VERSION.SDK_INT >= 24 ? "🤷" : "😅");
         put("小鼓掌", "👏"); put("大金牙", "😁"); put("恶魔", "😈"); put("天使", "😇");
