@@ -304,6 +304,9 @@ public class MainActivity extends Activity implements FeedView.Host {
         inlinePlayer = new com.android.douyin.tv.ui.InlinePlayer(this, this);
         inlinePlayer.setListener(() -> {
             inlineKeepDock = false;
+            if (selected == TAB_FOLLOW && pages[TAB_FOLLOW] instanceof FollowPage) {
+                ((FollowPage) pages[TAB_FOLLOW]).restoreCreatorPanel();
+            }
             if (dockHost != null) dockHost.setVisibility(View.VISIBLE);
             updateDockAppearance(false);
             paintTabs();
@@ -589,7 +592,10 @@ public class MainActivity extends Activity implements FeedView.Host {
     private void selectTab(int index, boolean enterContent) {
         if (index < 0 || index >= TAB_NAMES.length) return;
         if (switchingTab) return;
-        if (index != selected && isInlinePlaying()) closeInlinePlayer();
+        if (index != selected && isInlinePlaying()) {
+            if (pages[TAB_FOLLOW] instanceof FollowPage) ((FollowPage) pages[TAB_FOLLOW]).clearCreatorRestore();
+            closeInlinePlayer();
+        }
         handler.removeCallbacks(startupDockAutoHide);
         switchingTab = true;
         touchChromeHidden = false;

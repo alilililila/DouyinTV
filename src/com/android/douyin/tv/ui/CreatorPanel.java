@@ -42,6 +42,7 @@ public class CreatorPanel extends FrameLayout {
     private LoadMoreFoot foot;
     private boolean open;
     private String secUid = "";
+    private String lastSecUid = "";
     private String fallbackName = "";
     private String fallbackAvatar = "";
     private long fallbackFans = -1;
@@ -94,6 +95,7 @@ public class CreatorPanel extends FrameLayout {
         if (id == null || id.isEmpty()) return;
         boolean wasOpen = open;
         secUid = id;
+        lastSecUid = id;
         fallbackName = name == null ? "" : name;
         fallbackAvatar = avatar == null ? "" : avatar;
         fallbackFans = fans;
@@ -122,6 +124,21 @@ public class CreatorPanel extends FrameLayout {
             if (!open || !resolved.equals(secUid)) return;
             render(resolved, p, page);
         });
+    }
+
+    /** 从作品视频返回后原位恢复之前打开的创作者面板，不重新拉资料也不重置滚动位置。 */
+    public boolean reopen() {
+        if (lastSecUid.isEmpty() || open) return false;
+        secUid = lastSecUid;
+        if (posts.isEmpty()) {
+            open(lastSecUid, fallbackName, fallbackAvatar, fallbackFans);
+            return true;
+        }
+        open = true;
+        bringToFront();
+        slideIn();
+        if (listener != null) listener.onOpenChanged(true);
+        return true;
     }
 
     public void close() {

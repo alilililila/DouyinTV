@@ -64,6 +64,7 @@ public class FollowPage extends ShellPage {
     private int autoLoadRounds;
     // 触摸版创作者侧栏：复用视频页的 CreatorPanel，左侧内容不收缩，只收顶部菜单
     private CreatorPanel creatorPanel;
+    private boolean creatorRestorePending;
 
     public FollowPage(Context c, ShellHost host) {
         super(c);
@@ -507,6 +508,7 @@ public class FollowPage extends ShellPage {
         creatorPanel = CreatorPanel.attach(this, new CreatorPanel.Listener() {
             @Override public void onPick(List<Aweme> posts, int index, View src) {
                 if (!(getContext() instanceof MainActivity)) return;
+                creatorRestorePending = true;
                 ((MainActivity) getContext()).playInlineFromCreator(posts, index, src);
             }
 
@@ -519,5 +521,17 @@ public class FollowPage extends ShellPage {
     private void openCreatorPanel(Friend f) {
         ensureCreatorPanel();
         creatorPanel.toggle(f.secUid, f.name, f.avatar, -1);
+    }
+
+    /** 从创作者作品页内播放返回后恢复之前打开的侧栏。 */
+    public void restoreCreatorPanel() {
+        if (!creatorRestorePending) return;
+        creatorRestorePending = false;
+        if (creatorPanel != null && !creatorPanel.isOpen()) creatorPanel.reopen();
+    }
+
+    /** 切到别的 tab 关闭播放层时不需要恢复侧栏。 */
+    public void clearCreatorRestore() {
+        creatorRestorePending = false;
     }
 }

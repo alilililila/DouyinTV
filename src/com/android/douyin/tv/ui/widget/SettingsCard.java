@@ -169,10 +169,10 @@ public final class SettingsCard {
                                         () -> App.get().store().backgroundPlay() ? "开启" : "关闭");
                             });
                 });
-        addSettingRow(parent, rows, "sync_history", "上报已看记录",
+        addSettingRow(parent, rows, "sync_history", "同步已看记录",
                 () -> App.get().store().syncWatchHistory() ? "开启" : "关闭", row -> {
                     boolean on = App.get().store().syncWatchHistory();
-                    TvDialog.choose(act, "上报已看记录",
+                    TvDialog.choose(act, "同步已看记录",
                             "把电视端看过的视频反馈给抖音推荐，同题材重复推送会明显变少；关闭后本机不再上报",
                             new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
                                 App.get().store().setSyncWatchHistory(idx == 0);

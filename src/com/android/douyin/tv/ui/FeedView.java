@@ -100,6 +100,7 @@ public class FeedView extends FrameLayout {
 
     /** 子列表（合集/作者作品）返回栈：进入下一层时把当前列表与位置压进去。 */
     private final List<List<Aweme>> subLists = new ArrayList<>();
+    private final List<Boolean> subReopenCreator = new ArrayList<>();
     private final List<Integer> subIndexes = new ArrayList<>();
     private final List<String> subTitles = new ArrayList<>();
     private FrameLayout subBackButton;
@@ -243,7 +244,7 @@ public class FeedView extends FrameLayout {
                     if (posts == null || posts.isEmpty()) return;
                     Aweme a = current();
                     String title = a == null || a.authorName == null ? "" : a.authorName.trim();
-                    pushSubList(posts, index, title.isEmpty() ? "作品" : title + "的作品", src);
+                    pushSubList(posts, index, title.isEmpty() ? "作品" : title + "的作品", src, true);
                 }
                 @Override public void onMixEpisodePicked(java.util.List<Aweme> episodes, int index, String mixName, android.view.View src) {
                     pushSubList(episodes, index, mixName == null || mixName.trim().isEmpty() ? "合集" : mixName.trim(), src);
@@ -1014,6 +1015,10 @@ public class FeedView extends FrameLayout {
     }
 
     public void pushSubList(List<Aweme> list, int start, String title, View src) {
+        pushSubList(list, start, title, src, false);
+    }
+
+    private void pushSubList(List<Aweme> list, int start, String title, View src, boolean restoreCreator) {
         if (list == null || list.isEmpty()) return;
         // 先在换列表之前把卡片位置取下来：换完之后旧页会隐藏，取不到坐标
         float[] rect = src == null ? null : rectOf(src);
@@ -1021,6 +1026,7 @@ public class FeedView extends FrameLayout {
             subLists.add(new ArrayList<>(items));
             subIndexes.add(index);
             subTitles.add(title == null ? "" : title);
+            subReopenCreator.add(restoreCreator);
         }
         showItems(list, start);
         updateSubListBar();
@@ -1071,7 +1077,9 @@ public class FeedView extends FrameLayout {
         List<Aweme> prev = subLists.remove(subLists.size() - 1);
         int idx = subIndexes.remove(subIndexes.size() - 1);
         subTitles.remove(subTitles.size() - 1);
+        boolean restoreCreator = subReopenCreator.remove(subReopenCreator.size() - 1);
         showItems(prev, Math.max(0, idx));
+        if (restoreCreator && pages[curSlot] != null) pages[curSlot].restoreCreatorPanel();
         updateSubListBar();
         fadeIn();
         return true;

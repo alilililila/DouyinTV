@@ -789,6 +789,12 @@ public class VideoPage extends FrameLayout {
         if (creatorPanel != null) creatorPanel.close();
     }
 
+    /** 从创作者作品返回后恢复侧栏。 */
+    public void restoreCreatorPanel() {
+        if (isCreatorOpen()) return;
+        if (creatorPanel == null || !creatorPanel.reopen()) openCreatorPanel();
+    }
+
     /** 点了面板里的作品，要立刻进全屏：面板不播滑出动画，画面当场复位。 */
     private void closeCreatorPanelNow() {
         if (creatorPanel != null) creatorPanel.closeNow();
