@@ -99,48 +99,92 @@ public final class Store {
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
             if (o == null) continue;
-            Aweme a = new Aweme();
-            a.id = o.optString("id");
-            a.desc = o.optString("desc");
-            a.cover = o.optString("cover");
-            a.originCover = o.optString("originCover");
-            a.authorName = o.optString("author");
-            a.authorUid = o.optString("authorUid", "");
-            a.authorSecUid = o.optString("secUid");
-            a.authorAvatar = o.optString("authorAvatar", "");
-            a.videoWidth = o.optInt("videoWidth");
-            a.videoHeight = o.optInt("videoHeight");
-            a.durationMs = o.optLong("duration");
-            a.videoUri = o.optString("uri");
-            a.userDigged = o.optInt("userDigged");
-            a.diggCount = o.optLong("diggCount");
-            // 评论/转发/收藏数也要随作品一起存，否则从历史记录、喜欢列表点进去会显示 0
-            a.commentCount = o.optLong("commentCount");
-            a.shareCount = o.optLong("shareCount");
-            a.collectCount = o.optLong("collectCount");
-            a.userCollected = o.optInt("userCollected");
-            JSONArray urls = o.optJSONArray("urls");
-            if (urls != null) {
-                for (int k = 0; k < urls.length(); k++) a.playUrls.add(urls.optString(k));
-            }
-            JSONArray imgs = o.optJSONArray("images");
-            if (imgs != null) {
-                JSONArray lives = o.optJSONArray("imageVideos");
-                for (int k = 0; k < imgs.length(); k++) {
-                    String u = imgs.optString(k);
-                    if (u.isEmpty()) continue;
-                    a.imageUrls.add(u);
-                    // 实况图那段视频跟图片同序，缺了就从缓存回来的图文只剩静态帧
-                    a.imageVideos.add(lives != null && k < lives.length() ? lives.optString(k, "") : "");
-                }
-                a.images = !a.imageUrls.isEmpty();
-                // 图文的背景音乐跟着作品一起存，最近观看里重开也还有声
-                a.musicUrl = o.optString("musicUrl", "");
-                a.musicTitle = o.optString("musicTitle", "");
-            }
-            if (!a.id.isEmpty()) out.add(a);
+            Aweme a = parseAweme(o);
+            if (a != null) out.add(a);
         }
         return out;
+    }
+
+    /** 我的页「作品 / 喜欢 / 收藏」首屏本地缓存：先显示上次的内容，再探服务器首屏是否有变化。 */
+    public List<Aweme> cachedList(String name) {
+        List<Aweme> out = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(prefs.getString("list_" + name, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                Aweme a = parseAweme(o);
+                if (a != null) out.add(a);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    public void cacheList(final String name, List<Aweme> list) {
+        if (name == null || list == null || list.isEmpty()) return;
+        final List<Aweme> snap = new ArrayList<>(list.subList(0, Math.min(list.size(), 24)));
+        RECENT_EXEC.execute(() -> {
+            try {
+                JSONArray arr = new JSONArray();
+                for (Aweme a : snap) {
+                    JSONObject o = awemeJson(a);
+                    if (o != null) arr.put(o);
+                }
+                prefs.edit().putString("list_" + name, arr.toString()).apply();
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    public void clearListCache() {
+        // 先同步清内存里的 prefs，避免换号后立刻 hydrate 读到上一个号；再排进写队列清掉可能还在排队的旧写入
+        prefs.edit().remove("list_works").remove("list_likes").remove("list_collects").apply();
+        RECENT_EXEC.execute(() -> prefs.edit()
+                .remove("list_works").remove("list_likes").remove("list_collects").apply());
+    }
+
+    private Aweme parseAweme(JSONObject o) {
+        Aweme a = new Aweme();
+        a.id = o.optString("id");
+        a.desc = o.optString("desc");
+        a.cover = o.optString("cover");
+        a.originCover = o.optString("originCover");
+        a.authorName = o.optString("author");
+        a.authorUid = o.optString("authorUid", "");
+        a.authorSecUid = o.optString("secUid");
+        a.authorAvatar = o.optString("authorAvatar", "");
+        a.videoWidth = o.optInt("videoWidth");
+        a.videoHeight = o.optInt("videoHeight");
+        a.durationMs = o.optLong("duration");
+        a.videoUri = o.optString("uri");
+        a.userDigged = o.optInt("userDigged");
+        a.diggCount = o.optLong("diggCount");
+        // 评论/转发/收藏数也要随作品一起存，否则从历史记录、喜欢列表点进去会显示 0
+        a.commentCount = o.optLong("commentCount");
+        a.shareCount = o.optLong("shareCount");
+        a.collectCount = o.optLong("collectCount");
+        a.userCollected = o.optInt("userCollected");
+        JSONArray urls = o.optJSONArray("urls");
+        if (urls != null) {
+            for (int k = 0; k < urls.length(); k++) a.playUrls.add(urls.optString(k));
+        }
+        JSONArray imgs = o.optJSONArray("images");
+        if (imgs != null) {
+            JSONArray lives = o.optJSONArray("imageVideos");
+            for (int k = 0; k < imgs.length(); k++) {
+                String u = imgs.optString(k);
+                if (u.isEmpty()) continue;
+                a.imageUrls.add(u);
+                // 实况图那段视频跟图片同序，缺了就从缓存回来的图文只剩静态帧
+                a.imageVideos.add(lives != null && k < lives.length() ? lives.optString(k, "") : "");
+            }
+            a.images = !a.imageUrls.isEmpty();
+            // 图文的背景音乐跟着作品一起存，最近观看里重开也还有声
+            a.musicUrl = o.optString("musicUrl", "");
+            a.musicTitle = o.optString("musicTitle", "");
+        }
+        return a.id.isEmpty() ? null : a;
     }
 
     private JSONArray recentJson() {

@@ -69,7 +69,7 @@ public class MePage extends ShellPage {
     private boolean profileLoading;
     private int accountGeneration;
     private long likesLoadedRevision = -1;
-    private long likesLoadedAt;
+    private final long[] loadedAt = new long[3];
 
     public MePage(Context c, ShellHost host) {
         super(c);
@@ -102,9 +102,12 @@ public class MePage extends ShellPage {
         }
         refreshRecents();
         if (profile != null && header != null) paintProfile();
+        boolean hydrated = hydrateTab(activeTab);
+        if (hydrated) renderContent();
         loadProfile();
         pruneUnlikedLikes();
         refreshLikesIfChanged();
+        if (profile != null) probeHead(activeTab);
         ensureTabLoaded(activeTab);
     }
 
@@ -164,7 +167,8 @@ public class MePage extends ShellPage {
         profile = null;
         secUid = null;
         likesLoadedRevision = -1;
-        likesLoadedAt = 0L;
+        java.util.Arrays.fill(loadedAt, 0L);
+        App.get().store().clearListCache();
         works.clear();
         likes.clear();
         collects.clear();
@@ -384,10 +388,11 @@ public class MePage extends ShellPage {
         activeTab = index;
         paintTabs();
         if (index == TAB_RECENT) refreshRecents();
-        // 喜欢走缓存：列表先用现成的，隔一阵才探一次第一页，只有服务器开头真多了新作品才动
-        if (index == TAB_LIKES && logged()) {
-            pruneUnlikedLikes();
-            probeLikesHead();
+        // 作品/喜欢/收藏先显示本地缓存，再探一次服务器首屏；有变化才刷新
+        if (index < 3 && logged()) {
+            if (index == TAB_LIKES) pruneUnlikedLikes();
+            hydrateTab(index);
+            probeHead(index);
         }
         if (index < 3 && failed[index]) failed[index] = false;
         ensureTabLoaded(index);
@@ -717,10 +722,9 @@ public class MePage extends ShellPage {
                     target.addAll(value.items);
                     updateCursor(index, 0, value);
                     loaded[index] = true;
-                    if (index == TAB_LIKES) {
-                        likesLoadedRevision = revision;
-                        likesLoadedAt = System.currentTimeMillis();
-                    }
+                    loadedAt[index] = System.currentTimeMillis();
+                    if (index == TAB_LIKES) likesLoadedRevision = revision;
+                    App.get().store().cacheList(tabCacheName(index), target);
                     if (index == TAB_WORKS && !works.isEmpty() && !works.get(0).authorAvatar.isEmpty()
                             && App.get().store().lastAccountAvatar().isEmpty()) {
                         App.get().store().setAccountAvatar(works.get(0).authorAvatar);
@@ -791,10 +795,29 @@ public class MePage extends ShellPage {
         else paintTabs();
     }
 
-    /** 喜欢列表的探测间隔：这段时间内进 tab 直接用缓存，一个请求都不发。 */
-    private static final long LIKES_PROBE_MS = 120_000L;
-    /** 本地一条都没有时的探测间隔（页面本身就是空的，隔太久看不出变化）。 */
-    private static final long LIKES_EMPTY_PROBE_MS = 20_000L;
+    /** 列表缓存名：和「我的」页前三个分区一一对应。 */
+    private static String tabCacheName(int tab) {
+        return tab == TAB_WORKS ? "works" : tab == TAB_LIKES ? "likes" : "collects";
+    }
+
+    /** 首次进入先把上次首屏缓存铺出来；随后 probeHead 会和服务器比对。 */
+    private boolean hydrateTab(int tab) {
+        if (tab >= 3 || loaded[tab] || !logged()) return false;
+        List<Aweme> cached = App.get().store().cachedList(tabCacheName(tab));
+        if (cached.isEmpty()) return false;
+        List<Aweme> target = listOf(tab);
+        target.clear();
+        target.addAll(cached);
+        loaded[tab] = true;
+        loadedAt[tab] = 0L;
+        moreAvailable[tab] = false;
+        return true;
+    }
+
+    /** 进分区/回页面时的首屏探测间隔：这段时间内直接用缓存，不发请求。 */
+    private static final long HEAD_PROBE_MS = 120_000L;
+    /** 本地一条都没有时的探测间隔（列表本身是空的，隔太久看不出变化）。 */
+    private static final long EMPTY_PROBE_MS = 20_000L;
 
     /**
      * 缓存列表不会自己变小：本会话里点过"取消赞"的作品要从喜欢列表里拿掉，
@@ -811,44 +834,52 @@ public class MePage extends ShellPage {
     }
 
     /**
-     * 探一次喜欢的第一页，和本地开头比对：
-     * 服务器第一条就在本地 → 没有新增，界面完全不动；多了新的才插进列表头。
+     * 探一次首屏，和本地缓存比对：服务器开头没变就什么都不动；
+     * 有新增、删除或顺序变化时用服务器首屏替换本地开头。
      */
-    private void probeLikesHead() {
-        // 注意别加 likes.isEmpty() 的早退：本地一条都没有（刚注册、或者上次进来时是空的）
-        // 正是最该去服务器探一次的时候，早退会让喜欢页永远停在空列表。
-        if (!loaded[TAB_LIKES] || loading[TAB_LIKES]) return;
-        // 空列表时把探测间隔缩短：这时候"服务器有没有新增"就是全部内容，等两分钟太久
-        long gap = likes.isEmpty() ? LIKES_EMPTY_PROBE_MS : LIKES_PROBE_MS;
-        if (System.currentTimeMillis() - likesLoadedAt < gap) return;
-        loading[TAB_LIKES] = true;
+    private void probeHead(final int tab) {
+        if (tab >= 3 || !logged() || !loaded[tab] || loading[tab]) return;
+        if (secUid == null || secUid.isEmpty() || profileLoading) return;
+        long gap = listOf(tab).isEmpty() ? EMPTY_PROBE_MS : HEAD_PROBE_MS;
+        if (System.currentTimeMillis() - loadedAt[tab] < gap) return;
+        loading[tab] = true;
         final int generation = accountGeneration;
         final long revision = App.get().api().likeRevision();
-        Async.run(() -> fetchPage(TAB_LIKES, 0), (page, error) -> {
+        Async.run(() -> fetchPage(tab, 0), (page, error) -> {
             if (generation != accountGeneration) return;
-            loading[TAB_LIKES] = false;
-            likesLoadedAt = System.currentTimeMillis();
+            loading[tab] = false;
+            loadedAt[tab] = System.currentTimeMillis();
             if (page == null || page.items == null) return;
-            likesLoadedRevision = revision;
-            if (mergeHead(likes, page.items) == 0) return;
-            if (activeTab == TAB_LIKES) renderContent();
-            else paintTabs();
+            if (tab == TAB_LIKES) likesLoadedRevision = revision;
+            updateCursor(tab, 0, page);
+            List<Aweme> list = listOf(tab);
+            boolean changed = syncHead(list, page.items);
+            if (changed) {
+                App.get().store().cacheList(tabCacheName(tab), list);
+            }
+            if (activeTab == tab) {
+                if (changed) renderContent();
+                else if (moreAvailable[tab] && !loading[tab] && list.size() <= 18) loadNextPage(tab);
+            } else if (changed) {
+                paintTabs();
+            }
         });
     }
 
-    /** 把 fresh 里排在本地第一条之前的作品插到最前，返回新增条数（0 = 没新增）。 */
-    private static int mergeHead(List<Aweme> list, List<Aweme> fresh) {
-        if (fresh == null || fresh.isEmpty()) return 0;
-        java.util.HashSet<String> known = new java.util.HashSet<>();
-        for (Aweme a : list) known.add(a.id);
-        List<Aweme> add = new ArrayList<>();
-        for (Aweme a : fresh) {
-            if (known.contains(a.id)) break;   // 撞到已有作品就停：后面都是本地的旧数据
-            add.add(a);
+    /** 本地开头和服务器首屏一致就不动；有变化直接用服务器首屏替换列表。 */
+    private static boolean syncHead(List<Aweme> list, List<Aweme> fresh) {
+        if (fresh == null || fresh.isEmpty()) return false;
+        int n = fresh.size();
+        if (list.size() >= n) {
+            boolean same = true;
+            for (int i = 0; i < n; i++) {
+                if (!fresh.get(i).id.equals(list.get(i).id)) { same = false; break; }
+            }
+            if (same) return false;
         }
-        if (add.isEmpty()) return 0;
-        list.addAll(0, add);
-        return add.size();
+        list.clear();
+        list.addAll(fresh);
+        return true;
     }
 
     private static boolean sameIds(List<Aweme> a, List<Aweme> b) {
@@ -861,9 +892,9 @@ public class MePage extends ShellPage {
 
     private void refreshLikesIfChanged() {
         if (!loaded[TAB_LIKES] || likesLoadedRevision == App.get().api().likeRevision()) return;
-        // 自己刚点过赞：不整页重拉，只把探测提前，让它自己比对开头要不要插新作品
-        likesLoadedAt = 0L;
-        probeLikesHead();
+        // 自己刚点过赞：不整页重拉，只把探测提前，让它自己比对开头要不要更新
+        loadedAt[TAB_LIKES] = 0L;
+        probeHead(TAB_LIKES);
     }
 
     private void loadProfile() {
@@ -880,6 +911,8 @@ public class MePage extends ShellPage {
                 if (!value.avatar.isEmpty()) App.get().store().setAccountAvatar(value.avatar);
                 paintProfile();
             }
+            if (hydrateTab(activeTab)) renderContent();
+            probeHead(activeTab);
             ensureTabLoaded(activeTab);
         });
     }

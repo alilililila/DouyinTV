@@ -2797,6 +2797,7 @@ public class VideoPage extends FrameLayout {
             quietStart = SystemClock.uptimeMillis();
             wantPlay = true;
             userPaused = false;
+            paintCenterToggle();
             showCoverMask();
             scheduleLoadingSpinner();
             handler.postDelayed(quietWatch, STARTUP_QUIET_POLL_MS);
