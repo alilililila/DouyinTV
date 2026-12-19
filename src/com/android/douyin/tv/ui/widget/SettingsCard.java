@@ -127,22 +127,23 @@ public final class SettingsCard {
                 });
         addSettingRow(parent, rows, "seek_persist", "播放条",
                 () -> VideoPage.seekModeLabel(App.get().store().seekMode()), row ->
-                TvDialog.choose(act, "播放条", "不显示时进度条只在快进快退时闪一下",
+                TvDialog.choose(act, "播放条", null,
                         new String[]{"跟随菜单", "常驻", "不显示"}, App.get().store().seekMode(), row, idx -> {
                             App.get().store().setSeekMode(idx);
                             host.refreshPlaybackSettings();
                             refreshSettingsValue(row,
                                     () -> VideoPage.seekModeLabel(App.get().store().seekMode()));
                         }));
-        addSettingRow(parent, rows, "sync_history", "上报已看记录给抖音",
-                () -> App.get().store().syncWatchHistory() ? "开启" : "关闭", row -> {
-                    boolean on = App.get().store().syncWatchHistory();
-                    TvDialog.choose(act, "上报已看记录给抖音",
-                            "把电视端看过的视频反馈给抖音推荐，同题材重复推送会明显变少；关闭后本机不再上报",
+        addSettingRow(parent, rows, "filter_portrait", "过滤竖屏",
+                () -> App.get().store().filterPortrait() ? "开启" : "关闭", row -> {
+                    boolean on = App.get().store().filterPortrait();
+                    TvDialog.choose(act, "过滤竖屏",
+                            "开启后推荐与关注流里会过滤掉竖屏视频，默认关闭",
                             new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
-                                App.get().store().setSyncWatchHistory(idx == 0);
+                                App.get().store().setFilterPortrait(idx == 0);
+                                host.refreshFeedSources();
                                 refreshSettingsValue(row,
-                                        () -> App.get().store().syncWatchHistory() ? "开启" : "关闭");
+                                        () -> App.get().store().filterPortrait() ? "开启" : "关闭");
                             });
                 });
         addSettingRow(parent, rows, "img_feed", "播放流显示图文",
@@ -157,18 +158,6 @@ public final class SettingsCard {
                                         () -> App.get().store().imagesInFeed() ? "开启" : "关闭");
                             });
                 });
-        addSettingRow(parent, rows, "filter_portrait", "过滤竖屏",
-                () -> App.get().store().filterPortrait() ? "开启" : "关闭", row -> {
-                    boolean on = App.get().store().filterPortrait();
-                    TvDialog.choose(act, "过滤竖屏",
-                            "开启后推荐与关注流里会过滤掉竖屏视频，默认关闭",
-                            new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
-                                App.get().store().setFilterPortrait(idx == 0);
-                                host.refreshFeedSources();
-                                refreshSettingsValue(row,
-                                        () -> App.get().store().filterPortrait() ? "开启" : "关闭");
-                            });
-                });
         addSettingRow(parent, rows, "bg_play", "后台播放",
                 () -> App.get().store().backgroundPlay() ? "开启" : "关闭", row -> {
                     boolean on = App.get().store().backgroundPlay();
@@ -178,6 +167,17 @@ public final class SettingsCard {
                                 App.get().store().setBackgroundPlay(idx == 0);
                                 refreshSettingsValue(row,
                                         () -> App.get().store().backgroundPlay() ? "开启" : "关闭");
+                            });
+                });
+        addSettingRow(parent, rows, "sync_history", "上报已看记录",
+                () -> App.get().store().syncWatchHistory() ? "开启" : "关闭", row -> {
+                    boolean on = App.get().store().syncWatchHistory();
+                    TvDialog.choose(act, "上报已看记录",
+                            "把电视端看过的视频反馈给抖音推荐，同题材重复推送会明显变少；关闭后本机不再上报",
+                            new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
+                                App.get().store().setSyncWatchHistory(idx == 0);
+                                refreshSettingsValue(row,
+                                        () -> App.get().store().syncWatchHistory() ? "开启" : "关闭");
                             });
                 });
 
