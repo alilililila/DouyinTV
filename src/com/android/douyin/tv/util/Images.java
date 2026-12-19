@@ -110,9 +110,11 @@ public final class Images {
             return;
         }
         view.setTag(key);
-        view.animate().cancel();
-        if (cached != null && !cached.isRecycled()) {
+        if (view.getAlpha() != 1f) {
+            view.animate().cancel();
             view.setAlpha(1f);
+        }
+        if (cached != null && !cached.isRecycled()) {
             view.setImageBitmap(cached);
             return;
         }
@@ -126,15 +128,13 @@ public final class Images {
             if (!key.equals(view.getTag())) return;
             final Bitmap loaded = CACHE.get(key);
             if (loaded != null && !loaded.isRecycled()) {
-                view.animate().cancel();
+                view.setImageBitmap(loaded);
                 if (!noFade) {
                     view.setAlpha(0f);
-                    view.setImageBitmap(loaded);
                     view.animate().alpha(1f).setDuration(160)
                             .setInterpolator(com.android.douyin.tv.ui.Ui.ease()).start();
                 } else {
                     view.setAlpha(1f);
-                    view.setImageBitmap(loaded);
                 }
             } else {
                 // 这次没拿到图：保持空白，不留上一张的残影，等下次绑定重试

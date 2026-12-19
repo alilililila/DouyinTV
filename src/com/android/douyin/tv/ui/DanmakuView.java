@@ -36,6 +36,7 @@ public class DanmakuView extends View {
     private final List<Item> items = new ArrayList<>();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint.FontMetrics fontMetrics = new Paint.FontMetrics();
     private long lastFrame;
     private boolean paused;
     private int topInsetPx;
@@ -71,6 +72,7 @@ public class DanmakuView extends View {
         stroke.setTextSize(px);
         stroke.setStrokeWidth(Math.max(2f, px / 9f));
         fill.setFakeBoldText(true);
+        fill.getFontMetrics(fontMetrics);
         cachedLineHeight = px * 1.5f;
         cachedPxPerMs = pxPerMs(cachedWidth);
         setAlpha(ALPHAS[alphaIndex()] / 100f);
@@ -222,16 +224,22 @@ public class DanmakuView extends View {
                 : (getWidth() + Ui.dp(getContext(), 180)) / 8800f * SPEEDS[speedIndex()] * speedBoost;
         float line = lineHeight();
         float top = topInsetPx;
-        Paint.FontMetrics fm = fill.getFontMetrics();
+        float ascent = fontMetrics.ascent;
+        float textOffset = (line - (fontMetrics.descent - ascent)) / 2 - ascent;
+        boolean mine = false;
+        fill.setColor(0xFFFFFFFF);
         for (Iterator<Item> i = items.iterator(); i.hasNext(); ) {
             Item it = i.next();
             it.x -= dt * pxPerMs;
             if (it.x + it.width < 0) { i.remove(); continue; }
-            float y = top + it.lane * line + (line - (fm.descent - fm.ascent)) / 2 - fm.ascent;
+            float y = top + it.lane * line + textOffset;
             canvas.drawText(it.text, it.x, y, stroke);
-            fill.setColor(it.mine ? 0xFF7CF29C : 0xFFFFFFFF);
+            if (it.mine != mine) {
+                mine = it.mine;
+                fill.setColor(mine ? 0xFF7CF29C : 0xFFFFFFFF);
+            }
             canvas.drawText(it.text, it.x, y, fill);
         }
-        if (!items.isEmpty() && !paused && isShown()) postInvalidateDelayed(32);
+        if (!items.isEmpty() && !paused && isShown()) postInvalidateDelayed(Ui.lowEnd() ? 40 : 32);
     }
 }

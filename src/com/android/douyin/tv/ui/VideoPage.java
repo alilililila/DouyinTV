@@ -1424,6 +1424,8 @@ public class VideoPage extends FrameLayout {
         com.android.douyin.tv.compat.Compat.noFocusHighlight(row);
         Ui.padding(row, 10, isReply ? 6 : 12, 10, isReply ? 6 : 12);
         row.setBackground(Ui.round(c, 0x00000000, 10));
+        final android.graphics.drawable.GradientDrawable rowBg =
+                (android.graphics.drawable.GradientDrawable) row.getBackground();
 
         android.widget.FrameLayout avatarBox = new android.widget.FrameLayout(c);
         int avatarPx = Ui.dp(c, isReply ? 26 : 36);
@@ -1507,7 +1509,7 @@ public class VideoPage extends FrameLayout {
                 final String imgUrl = ci.images.get(i);
                 iv.setContentDescription("评论图片");
                 iv.setOnClickListener(v -> showCommentImage(imgUrl));
-                com.android.douyin.tv.util.Images.load(imgUrl, iv, sz, Ui.dp(c, 6));
+                com.android.douyin.tv.util.Images.load(imgUrl, iv, sz, 0);
                 LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(sz, sz);
                 if (i % 2 != 0) ip.leftMargin = gap;
                 if (i >= 2) ip.topMargin = gap;
@@ -1570,8 +1572,7 @@ public class VideoPage extends FrameLayout {
         }
         row.addView(text, Ui.lp(0, -2, 1f));
 
-        row.setOnFocusChangeListener((v, has) ->
-                v.setBackground(Ui.round(c, has ? 0x14FFFFFF : 0x00000000, 10)));
+        row.setOnFocusChangeListener((v, has) -> rowBg.setColor(has ? 0x14FFFFFF : 0x00000000));
         return row;
     }
 
@@ -2694,7 +2695,7 @@ public class VideoPage extends FrameLayout {
                 return;
             }
             if (!isPlaying()) {
-                handler.postDelayed(this, 400);
+                handler.postDelayed(this, 800);
                 return;
             }
             if (danmakuTimeline.isEmpty()) {

@@ -60,6 +60,7 @@ public class MainActivity extends Activity implements FeedView.Host {
     private View dockDivider;
     private LinearLayout dockPillGroup;
     private boolean dockOpen;
+    private android.graphics.drawable.GradientDrawable tabPillNormal, tabPillOver;
     private boolean streamChromeVisible;
     /** 触摸版双指放大隐藏全部菜单时，顶部菜单也跟着收起。 */
     private boolean touchChromeHidden;
@@ -757,8 +758,11 @@ public class MainActivity extends Activity implements FeedView.Host {
     private void paintTabs() {
         boolean overVideo = isStreamTab(selected) || (inlineKeepDock && isInlinePlaying());
         int accent = overVideo ? 0xCCFFFFFF : Ui.ACCENT_TEXT;
-        int pillFill = overVideo ? 0xFFFFFFFF : Ui.FOCUS_FILL;
         int onPill = overVideo ? 0xFF000000 : Ui.ON_FOCUS;
+        // 焦点在标签间移动很频繁：胶囊背景只建一次，别每次移动都分配新 Drawable
+        if (tabPillNormal == null) tabPillNormal = Ui.pill(this, Ui.FOCUS_FILL);
+        if (tabPillOver == null) tabPillOver = Ui.pill(this, 0xFFFFFFFF);
+        android.graphics.drawable.GradientDrawable pill = overVideo ? tabPillOver : tabPillNormal;
         boolean clearDock = overVideo || selected == TAB_ME;
         final boolean touchUi = Ui.hasTouch(this);
         for (int i = 0; i < tabViews.length; i++) {
@@ -768,7 +772,7 @@ public class MainActivity extends Activity implements FeedView.Host {
             tab.setScaleX(1f);
             tab.setScaleY(1f);
             if (focused) {
-                tab.setBackground(Ui.pill(this, pillFill));
+                tab.setBackground(pill);
                 tabLabels[i].setTextColor(onPill);
                 tabLabels[i].setTypeface(Typeface.defaultFromStyle(Typeface.BOLD));
                 tabLabels[i].setShadowLayer(0f, 0f, 0f, 0);
