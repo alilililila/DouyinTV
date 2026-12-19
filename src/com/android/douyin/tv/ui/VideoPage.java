@@ -523,14 +523,10 @@ public class VideoPage extends FrameLayout {
         collectLabel.setActiveColor(Ui.COLLECT_GOLD);
         shareLabel = actionButton(rightRail, "0", "扫码分享", IconView.SHARE, false, () -> actions.onShare());
         // 合集入口：只有当前视频属于合集时出现，点开是集数列表；排在旋转按钮上面
-        mixButton = actionButton(rightRail, "合集", "剧集列表", IconView.COLLECT, false, this::toggleMixPanel);
+        mixButton = actionButton(rightRail, "", "剧集列表", IconView.COLLECT, false, this::toggleMixPanel);
         mixButton.setVisibility(GONE);
-        Ui.IconButton rotateBtn = actionButton(rightRail, "旋转", "画面旋转", IconView.REFRESH, false, () -> actions.onRotate());
-        Ui.IconButton settingBtn = actionButton(rightRail, "设置", "播放与弹幕设置", IconView.SETTING, false, () -> actions.onPlaybackSettings());
-        // 这三个只留图标：带一行文字会把按钮顶得太高
-        mixButton.hideLabel();
-        rotateBtn.hideLabel();
-        settingBtn.hideLabel();
+        Ui.IconButton rotateBtn = actionButton(rightRail, "", "画面旋转", IconView.REFRESH, false, () -> actions.onRotate());
+        Ui.IconButton settingBtn = actionButton(rightRail, "", "播放与弹幕设置", IconView.SETTING, false, () -> actions.onPlaybackSettings());
         LayoutParams railLp = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
         railLp.rightMargin = Ui.dp(c, 12);
         railLp.bottomMargin = Ui.dp(c, 22);

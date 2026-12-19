@@ -900,6 +900,10 @@ public class FeedView extends FrameLayout {
 
         // 立刻开播目标视频（若已预热首帧则 0ms 无感起播）
         targetPage.play();
+        // 电视端新视频控制层默认收起，同步通知宿主把顶部菜单一起收起，避免只藏了右侧和底部
+        if (!Ui.hasTouch(getContext()) && !targetPage.isChromeVisible() && host != null) {
+            host.onChromeVisibilityChanged(false);
+        }
 
         final float h = getHeight() > 0 ? getHeight() : Ui.dp(this, 720);
         final float offset = dir == 0 ? 0f : (dir > 0 ? h : -h);
