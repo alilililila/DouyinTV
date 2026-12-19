@@ -195,7 +195,7 @@ public class VideoPage extends FrameLayout {
     private int videoW = 0, videoH = 0;
     /** 触屏版打开评论面板时的画面可用宽度（-1 = 全宽）。 */
     private int mediaClipWidth = -1;
-    private int sidePanelGeomWidth = -1;
+    private int sidePanelGeomOrientation = -1;
     private boolean sidePanelGeomTouch;
     /** 触屏版右侧面板占屏幕宽度的比例（评论、创作者共用）。 */
     public static final float COMMENT_PANEL_RATIO = 0.34f;
@@ -732,11 +732,12 @@ public class VideoPage extends FrameLayout {
     /** 仅屏幕尺寸/形态变化时刷新侧栏宽度和顶部让位，平常复用侧栏不重复算。 */
     private void refreshSidePanelGeometry() {
         Context c = getContext();
-        int w = sidePanelWidth();
+        int orientation = c.getResources().getConfiguration().orientation;
         boolean touch = Ui.hasTouch(c);
-        if (w == sidePanelGeomWidth && touch == sidePanelGeomTouch) return;
-        sidePanelGeomWidth = w;
+        if (orientation == sidePanelGeomOrientation && touch == sidePanelGeomTouch) return;
+        sidePanelGeomOrientation = orientation;
         sidePanelGeomTouch = touch;
+        int w = sidePanelWidth();
         for (View panel : new View[]{commentPanel, mixPanel, creatorPanel}) {
             if (panel == null) continue;
             ViewGroup.LayoutParams lp = panel.getLayoutParams();
@@ -1952,6 +1953,7 @@ public class VideoPage extends FrameLayout {
         musicRetry = 0;
         // 换作品：把上一条图文的分段条与背景音乐一起收掉，免得串声
         hideImageOverlays();
+        hideImageNeighbor();
         releaseImageMusic();
         danmakuGeneration++;
         danmakuTimeline.clear();
@@ -3320,6 +3322,9 @@ public class VideoPage extends FrameLayout {
 
     /** 图文翻页的位移动画：用 ValueAnimator 手动改 translationX，不会被图片库的 view.animate().cancel() 打断。 */
     private android.animation.ValueAnimator imageSlide;
+    /** 图文左右滑时露出的相邻图：仅图文懒建，和当前图一起平移，避免滑走后才加载下一张的黑屏。 */
+    private android.widget.ImageView imageSlideView;
+    private int imageNeighborIndex = -1;
 
     private void cancelImageSlide() {
         android.animation.ValueAnimator a = imageSlide;
@@ -3327,17 +3332,52 @@ public class VideoPage extends FrameLayout {
         if (a != null) a.cancel();
     }
 
-    private void animateImageX(final float to, int duration, final Runnable end) {
+    private void bindImageNeighbor(int dir) {
+        if (!isImagePost()) return;
+        int target = imageIndex + dir;
+        if (target < 0 || target >= item.imageUrls.size()) {
+            hideImageNeighbor();
+            return;
+        }
+        if (imageSlideView == null) {
+            imageSlideView = new android.widget.ImageView(getContext());
+            imageSlideView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            imageSlideView.setVisibility(GONE);
+            int at = indexOfChild(coverView) + 1;
+            addView(imageSlideView, Math.max(0, at),
+                    new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER));
+        }
+        if (imageNeighborIndex != target) {
+            imageNeighborIndex = target;
+            com.android.douyin.tv.util.Images.load(item.imageUrls.get(target), imageSlideView, 1600, 0);
+        }
+        imageSlideView.setVisibility(VISIBLE);
+    }
+
+    private void hideImageNeighbor() {
+        if (imageSlideView != null) {
+            imageSlideView.setVisibility(GONE);
+            imageSlideView.setTranslationX(0f);
+        }
+        imageNeighborIndex = -1;
+    }
+
+    private void animateImageX(final float to, final float neighborTo, int duration, final Runnable end) {
         cancelImageSlide();
+        final float c0 = coverView.getTranslationX();
+        final boolean slideVisible = imageSlideView != null && imageSlideView.getVisibility() == VISIBLE;
+        final float n0 = slideVisible ? imageSlideView.getTranslationX() : 0f;
         final android.animation.ValueAnimator anim =
-                android.animation.ValueAnimator.ofFloat(coverView.getTranslationX(), to);
+                android.animation.ValueAnimator.ofFloat(0f, 1f);
         imageSlide = anim;
         anim.setDuration(duration);
         anim.setInterpolator(Ui.ease());
         anim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
                 if (imageSlide != a) return;
-                coverView.setTranslationX((Float) a.getAnimatedValue());
+                float f = (Float) a.getAnimatedValue();
+                coverView.setTranslationX(c0 + (to - c0) * f);
+                if (slideVisible) imageSlideView.setTranslationX(n0 + (neighborTo - n0) * f);
             }
         });
         anim.addListener(new android.animation.AnimatorListenerAdapter() {
@@ -3355,11 +3395,12 @@ public class VideoPage extends FrameLayout {
         if (!isImagePost()) return;
         cancelImageSlide();
         coverView.animate().cancel();
+        hideImageNeighbor();
         // 拖动跟手的是静态首帧：动图先收掉，松手落定后 showImageFrame 会按需再起
         stopLivePhoto();
     }
 
-    /** 图文跟手：整张图 1:1 跟着手指走，翻页距离和视频上下滑同档（约 9% 屏宽）。 */
+    /** 图文跟手：当前图跟着手指走，相邻图紧贴着一并平移。 */
     public void imageDrag(float dx) {
         if (!isImagePost()) return;
         float w = imageLayerWidth();
@@ -3370,6 +3411,13 @@ public class VideoPage extends FrameLayout {
         if (d > w) d = w;
         else if (d < -w) d = -w;
         coverView.setTranslationX(d);
+        int dir = d < 0 && imageIndex + 1 < count ? 1 : (d > 0 && imageIndex > 0 ? -1 : 0);
+        if (dir == 0) {
+            if (imageSlideView != null) imageSlideView.setVisibility(GONE);
+            return;
+        }
+        bindImageNeighbor(dir);
+        imageSlideView.setTranslationX(dir > 0 ? d + w : d - w);
     }
 
     /** 松手：图文只要做出了横向滑动手势就翻页（不设距离门槛，避免滑了又弹回去）。 */
@@ -3380,19 +3428,30 @@ public class VideoPage extends FrameLayout {
         int dir = dx < 0 ? 1 : dx > 0 ? -1 : 0;
         final int target = imageIndex + dir;
         if (dir == 0 || target < 0 || target >= count) {
-            animateImageX(0f, 160, this::syncLivePhoto);
+            float nTo = 0f;
+            if (imageSlideView != null && imageSlideView.getVisibility() == VISIBLE) {
+                nTo = imageSlideView.getTranslationX() >= 0 ? w : -w;
+            }
+            animateImageX(0f, nTo, 160, new Runnable() {
+                @Override public void run() {
+                    hideImageNeighbor();
+                    syncLivePhoto();
+                }
+            });
             return;
+        }
+        bindImageNeighbor(dir);
+        if (imageSlideView != null && imageSlideView.getVisibility() == VISIBLE) {
+            imageSlideView.setTranslationX(dir > 0
+                    ? coverView.getTranslationX() + w : coverView.getTranslationX() - w);
         }
         final long gen = itemGeneration;
         final float out = dir > 0 ? -w : w;
-        animateImageX(out, 130, new Runnable() {
+        animateImageX(out, 0f, 150, new Runnable() {
             @Override public void run() {
                 if (gen != itemGeneration) return;
                 imageIndex = target;
-                showImageFrame();                  // 复位并换到目标图
-                // 新图可能还在解码：进场动画自己跑，不会被图片回调取消
-                coverView.setTranslationX(-out);
-                animateImageX(0f, 130, null);
+                showImageFrame();                  // 复位、隐藏相邻层并换成目标图
             }
         });
     }
@@ -3551,6 +3610,7 @@ public class VideoPage extends FrameLayout {
         renderedFirstFrame = true;
         prepared = true;
         coverView.animate().cancel();
+        hideImageNeighbor();
         coverView.setTranslationX(0f);
         coverView.setAlpha(1f);
         coverView.setVisibility(VISIBLE);
