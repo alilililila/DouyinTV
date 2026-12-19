@@ -2942,6 +2942,22 @@ public class VideoPage extends FrameLayout {
         releasePlayer();
     }
 
+    /** 当前实际解码出来的画质，例如 1080P / 720P；未起播时返回空串。 */
+    public String currentQualityLabel() {
+        try {
+            if (player != null) {
+                com.google.android.exoplayer2.Format f = player.getVideoFormat();
+                if (f != null && f.width > 0 && f.height > 0) {
+                    int side = Math.min(f.width, f.height);
+                    return side >= 2000 ? "4K" : side >= 1000 ? "1080P"
+                            : side >= 700 ? "720P" : side >= 500 ? "540P" : side + "P";
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return "";
+    }
+
     public boolean wantsPlayback() {
         return wantPlay;
     }

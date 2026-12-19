@@ -914,7 +914,7 @@ public class FeedView extends FrameLayout {
         bringChildToFront(targetPage);
         if (menu != null) bringChildToFront(menu);
 
-        if (dir == 0) {
+        if (dir == 0 || !isShown()) {
             oldPage.releasePlayer();
             oldPage.setVisibility(GONE);
             oldPage.setTranslationY(0f);
@@ -1494,6 +1494,10 @@ public class FeedView extends FrameLayout {
         com.android.douyin.tv.ui.widget.SettingsCard.show((android.app.Activity) getContext(),
                 new com.android.douyin.tv.ui.widget.SettingsCard.Host() {
                     @Override public void applyQualitySetting() { FeedView.this.applyQualitySetting(); }
+                    @Override public String currentQuality() {
+                        VideoPage p = pages[curSlot];
+                        return p == null ? "" : p.currentQualityLabel();
+                    }
                     @Override public void refreshPlaybackSettings() { FeedView.this.refreshPlaybackSettings(); }
                     @Override public void refreshDanmakuSettings() { FeedView.this.refreshDanmakuSettings(); }
                     @Override public void refreshFeedSources() {

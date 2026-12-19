@@ -44,6 +44,9 @@ public final class SettingsCard {
 
         /** 清空历史后刷新历史列表（我的页用）。 */
         default void historyCleared() {}
+
+        /** 当前播放视频实际拿到的画质，设置里的「最高画质」会显示在括号里。 */
+        default String currentQuality() { return ""; }
     }
 
     private static final String[] QUALITY_LABELS = {"最高画质", "1080P 超清", "720P 高清", "540P 标清"};
@@ -101,12 +104,15 @@ public final class SettingsCard {
         final Context c = act;
 
         addSectionTitle(parent, "播放");
-        addSettingRow(parent, rows, "quality", "默认清晰度", SettingsCard::qualityLabel, row ->
+        final String curQ = host.currentQuality();
+        final String[] qLabels = QUALITY_LABELS.clone();
+        if (curQ != null && !curQ.isEmpty()) qLabels[0] = QUALITY_LABELS[0] + "（" + curQ + "）";
+        addSettingRow(parent, rows, "quality", "默认清晰度", () -> qualityLabel(host), row ->
                 TvDialog.choose(act, "默认清晰度", "视频源支持的清晰度会自动回退",
-                        QUALITY_LABELS, qualityIndex(), row, idx -> {
+                        qLabels, qualityIndex(), row, idx -> {
                             App.get().store().setQuality(QUALITY_VALUES[idx]);
                             host.applyQualitySetting();
-                            refreshSettingsValue(row, SettingsCard::qualityLabel);
+                            refreshSettingsValue(row, () -> qualityLabel(host));
                         }));
         addSettingRow(parent, rows, "speed", "播放倍速", VideoPage::speedLabel, row ->
                 TvDialog.choose(act, "播放倍速", "立即作用于正在播放的视频",
@@ -317,8 +323,13 @@ public final class SettingsCard {
         return 0;
     }
 
-    private static String qualityLabel() {
-        return QUALITY_LABELS[qualityIndex()];
+    private static String qualityLabel(Host host) {
+        int i = qualityIndex();
+        if (i == 0) {
+            String q = host == null ? "" : host.currentQuality();
+            if (q != null && !q.isEmpty()) return QUALITY_LABELS[0] + "（" + q + "）";
+        }
+        return QUALITY_LABELS[i];
     }
 
     private static String formatMb(long bytes) {
