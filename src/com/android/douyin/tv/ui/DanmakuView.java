@@ -7,6 +7,7 @@ import android.util.AttributeSet;
 import android.view.View;
 
 import com.android.douyin.tv.App;
+import com.android.douyin.tv.util.DouyinEmoji;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -138,6 +139,8 @@ public class DanmakuView extends View {
                 int end = s.indexOf(']', i + 1);
                 int len = end - i - 1;
                 if (end > 0 && len >= 1 && len <= 6) {   // [表情]：1~6 个字符
+                    String emoji = DouyinEmoji.get(s.substring(i + 1, end));
+                    if (emoji != null) sb.append(emoji);
                     i = end;
                     continue;
                 }

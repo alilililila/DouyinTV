@@ -72,6 +72,8 @@ public final class DouyinEmoji {
         put("敲打", "🔨"); put("嘴唇", "👄"); put("嘴唇印", "💋"); put("钥匙", "🔑"); put("锁", "🔒");
         // 补充常见抖音评论表情（仍只用 Android 4.4 自带字体能显示的字符）
         put("看", "👀"); put("黑脸", "🌚"); put("哭哭", "😭");
+        put("钱", "💰"); put("绝望的凝视", "😑"); put("杀马特", "💇");
+        put("尴尬流汗", "😅"); put("戳手手", "👉👈");
         // 🤩 是 Unicode 10 / Android 9 才有，新系统用星星眼，老系统退回 😲
         put("惊喜", android.os.Build.VERSION.SDK_INT >= 28 ? "🤩" : "😲");
         // 🤷 是 Unicode 9 才有，新系统用原版摊手，老系统退回 😅 免得显示方块
@@ -127,6 +129,11 @@ public final class DouyinEmoji {
         put("磕头了", "🙇"); put("鞠躬", "🙇"); put("敬礼", "🙇"); put("打招呼", "👋"); put("拜拜", "👋");
     }
 
+    /** 按表情名取映射，评论和弹幕共用一份表。 */
+    public static String get(String name) {
+        return name == null ? null : MAP.get(name.trim());
+    }
+
     /** 把文本里的 [表情名] 替换成对应 Emoji；没收录的原样保留。 */
     public static String decode(String text) {
         if (text == null) return "";
@@ -139,7 +146,7 @@ public final class DouyinEmoji {
             if (open < 0) break;
             int close = text.indexOf(']', open + 1);
             if (close < 0) break;
-            String emoji = MAP.get(text.substring(open + 1, close).trim());
+            String emoji = get(text.substring(open + 1, close));
             if (emoji != null) {
                 if (out == null) {
                     out = new StringBuilder(n);
