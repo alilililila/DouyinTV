@@ -23,10 +23,11 @@ public class ProfileHeader extends LinearLayout {
     private static final int COVER_H_DP = 200;
     /** 资料卡往上压进封面这么多，圆角后面露出背景图才看得出来。 */
     private static final int CARD_OVERLAP_DP = 24;
-    private static final int SHEET_BG = 0xFF121213;
 
     private final FrameLayout coverBox;
     private final ImageView coverView;
+    private final FrameLayout avatarBox;
+    private final RoundFrame avatarRing;
     private final ImageView avatarView;
     private final TextView initialView;
     private final TextView nameView;
@@ -61,25 +62,25 @@ public class ProfileHeader extends LinearLayout {
         Ui.padding(idRow, 18, 0, 18, 12 + CARD_OVERLAP_DP);
 
         int av = Ui.dp(c, AVATAR_DP);
-        FrameLayout avatarBox = new FrameLayout(c);
-        RoundFrame ring = RoundFrame.circle(c);
-        ring.setBackgroundColor(0xFFFFFFFF);
+        avatarBox = new FrameLayout(c);
+        avatarRing = RoundFrame.circle(c);
+        avatarRing.setBackgroundColor(0xFFFFFFFF);
         // 4.4 的硬件层对 clipPath 支持不完整，圆形裁切强制走软件层
-        ring.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        avatarRing.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         RoundFrame inner = RoundFrame.circle(c);
         inner.setBackgroundColor(0xFF2A2A2E);
         inner.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         FrameLayout.LayoutParams innerLp = new FrameLayout.LayoutParams(-1, -1);
         int stroke = Ui.dp(c, 3);
         innerLp.setMargins(stroke, stroke, stroke, stroke);
-        ring.addView(inner, innerLp);
+        avatarRing.addView(inner, innerLp);
         initialView = Ui.bold(c, "抖", 30, 0xFFFFFFFF);
         initialView.setGravity(Gravity.CENTER);
         inner.addView(initialView, new FrameLayout.LayoutParams(-1, -1));
         avatarView = new ImageView(c);
         avatarView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         inner.addView(avatarView, new FrameLayout.LayoutParams(-1, -1));
-        avatarBox.addView(ring, new FrameLayout.LayoutParams(-1, -1));
+        avatarBox.addView(avatarRing, new FrameLayout.LayoutParams(-1, -1));
         idRow.addView(avatarBox, new LinearLayout.LayoutParams(av, av));
 
         LinearLayout info = Ui.column(c);
@@ -98,7 +99,7 @@ public class ProfileHeader extends LinearLayout {
         addView(coverBox, new LayoutParams(-1, -2));
 
         sheet = new RoundFrame(c, 12f);
-        sheet.setBackgroundColor(SHEET_BG);
+        sheet.setBackgroundColor(Ui.BG);
         LinearLayout body = Ui.column(c);
         Ui.padding(body, 18, 18, 18, 14);
 
@@ -136,6 +137,16 @@ public class ProfileHeader extends LinearLayout {
     /** 加载占位时把中间资料卡设成和侧栏一样的底色。 */
     public void setSheetBackgroundColor(int color) {
         sheet.setBackgroundColor(color);
+    }
+
+    /** 作者正在直播时头像外圈变红，点击头像进直播间。 */
+    public void setAvatarLive(boolean live) {
+        avatarRing.setBackgroundColor(live ? Ui.VIDEO_ACCENT : 0xFFFFFFFF);
+    }
+
+    public void setOnAvatarClickListener(OnClickListener l) {
+        avatarBox.setOnClickListener(l);
+        avatarBox.setClickable(l != null);
     }
 
     /** 放在昵称/抖音号两行右侧的按钮（「我的」页的登录/退出），和文字同一行对齐。 */

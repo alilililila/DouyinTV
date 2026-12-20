@@ -13,6 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.android.douyin.tv.model.Aweme;
+import com.android.douyin.tv.model.LiveRoom;
 import com.android.douyin.tv.model.UserProfile;
 import com.android.douyin.tv.ui.IconView;
 import com.android.douyin.tv.ui.Ui;
@@ -40,6 +41,9 @@ public class ProfileActivity extends Activity {
     private boolean hasMorePosts;
     private boolean loadingMore;
     private boolean backDown;
+    private RoundFrame avatarRing;
+    private LiveRoom liveRoom;
+    private boolean liveChecked;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,7 +69,35 @@ public class ProfileActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         loading();
+        checkLive();
         load();
+    }
+
+    private void checkLive() {
+        if (liveChecked || secUid == null || secUid.isEmpty()) return;
+        liveChecked = true;
+        final String id = secUid;
+        Async.run(() -> {
+            try {
+                return App.get().api().liveRoomBySecUid(id);
+            } catch (Exception e) {
+                return null;
+            }
+        }, (room, error) -> {
+            if (isFinishing() || isDestroyed()) return;
+            liveRoom = room;
+            if (avatarRing != null) {
+                avatarRing.setBackgroundColor(room != null ? Ui.VIDEO_ACCENT : 0xFFFFFFFF);
+            }
+        });
+    }
+
+    private void openAuthorLive() {
+        if (liveRoom != null) {
+            MainActivity.openLive(this, liveRoom);
+        } else {
+            android.widget.Toast.makeText(this, "作者暂未开播", android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     /**
@@ -269,12 +301,20 @@ public class ProfileActivity extends Activity {
 
         LinearLayout header = Ui.row(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setBackground(Ui.roundStroke(this, Ui.SURFACE, 20, Ui.SEPARATOR, 1));
+        header.setBackground(Ui.roundStroke(this, Ui.BG, 20, Ui.SEPARATOR, 1));
         Ui.padding(header, 26, 20, 26, 20);
         String nick = p != null && p.nickname != null && !p.nickname.isEmpty()
                 ? p.nickname : (fallbackName == null || fallbackName.isEmpty() ? "抖音作者" : fallbackName);
+        RoundFrame ring = RoundFrame.circle(this);
+        ring.setBackgroundColor(liveRoom != null ? Ui.VIDEO_ACCENT : 0xFFFFFFFF);
+        ring.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        avatarRing = ring;
         RoundFrame avatarFrame = RoundFrame.circle(this);
         avatarFrame.setBackgroundColor(Ui.PRIMARY);
+        FrameLayout.LayoutParams ringLp = new FrameLayout.LayoutParams(-1, -1);
+        int stroke = Ui.dp(this, 3);
+        ringLp.setMargins(stroke, stroke, stroke, stroke);
+        ring.addView(avatarFrame, ringLp);
         String initialText = nick.isEmpty() ? "抖" : nick.substring(0, nick.offsetByCodePoints(0, 1));
         TextView initial = Ui.bold(this, initialText, 28, Ui.ON_ACCENT);
         initial.setGravity(Gravity.CENTER);
@@ -288,7 +328,11 @@ public class ProfileActivity extends Activity {
         if (hasAvatar) {
             Images.load(avatarUrl, avatar, Ui.dp(this, 78), 0);
         }
-        header.addView(avatarFrame, Ui.lp(Ui.dp(this, 78), Ui.dp(this, 78)));
+        FrameLayout avatarBox = new FrameLayout(this);
+        avatarBox.addView(ring, new FrameLayout.LayoutParams(-1, -1));
+        avatarBox.setClickable(true);
+        avatarBox.setOnClickListener(v -> openAuthorLive());
+        header.addView(avatarBox, Ui.lp(Ui.dp(this, 84), Ui.dp(this, 84)));
         LinearLayout text = Ui.column(this);
         Ui.padding(text, 20, 0, 16, 0);
         TextView name = Ui.ellipsis(this, nick, 23, Ui.TEXT, 1);

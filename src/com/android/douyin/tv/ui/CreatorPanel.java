@@ -10,6 +10,7 @@ import android.widget.TextView;
 
 import com.android.douyin.tv.App;
 import com.android.douyin.tv.model.Aweme;
+import com.android.douyin.tv.model.LiveRoom;
 import com.android.douyin.tv.net.DouyinApi;
 import com.android.douyin.tv.ui.widget.FocusScrollView;
 import com.android.douyin.tv.ui.widget.LoadMoreFoot;
@@ -32,6 +33,8 @@ public class CreatorPanel extends FrameLayout {
         void onPick(List<Aweme> posts, int index, View src);
 
         void onOpenChanged(boolean open);
+
+        default void onOpenLive(LiveRoom room) {}
     }
 
     private static final int PANEL_ANIM_MS = 150;
@@ -40,6 +43,8 @@ public class CreatorPanel extends FrameLayout {
     private final LinearLayout body;
     private final List<Aweme> posts = new ArrayList<>();
     private LoadMoreFoot foot;
+    private ProfileHeader header;
+    private LiveRoom liveRoom;
     private boolean open;
     private String secUid = "";
     private String fallbackName = "";
@@ -69,7 +74,7 @@ public class CreatorPanel extends FrameLayout {
     }
 
     public static int panelBackground(Context c) {
-        return Ui.hasTouch(c) ? 0xFF161719 : 0xF2161719;
+        return Ui.BG;
     }
 
     /** 页面挂载创作者侧栏：统一创建、布局和宽度。 */
@@ -98,6 +103,7 @@ public class CreatorPanel extends FrameLayout {
         fallbackAvatar = avatar == null ? "" : avatar;
         fallbackFans = fans;
         open = true;
+        liveRoom = null;
         android.view.ViewGroup.LayoutParams lp = getLayoutParams();
         if (lp instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) lp;
@@ -117,6 +123,7 @@ public class CreatorPanel extends FrameLayout {
         } else {
             renderLoading();
         }
+        checkLive(id);
         if (cached != null && cached.complete()) return;
         ProfileCache.fetch(id, (resolved, p, page) -> {
             if (!open || !resolved.equals(secUid)) return;
@@ -192,6 +199,7 @@ public class CreatorPanel extends FrameLayout {
         Context c = getContext();
         body.removeAllViews();
         ProfileHeader header = new ProfileHeader(c);
+        bindHeader(header);
         header.setSheetBackgroundColor(panelBackground(c));
         header.bind(fallbackName, fallbackAvatar, "", "", -1, -1, fallbackFans,
                 "", "", "");
@@ -223,6 +231,7 @@ public class CreatorPanel extends FrameLayout {
         long fans = p != null ? p.followers
                 : (sample != null ? sample.authorFollowerCount : fallbackFans);
         ProfileHeader header = new ProfileHeader(c);
+        bindHeader(header);
         header.bind(name, avatar, p == null ? "" : p.cover, p == null ? "" : p.uniqueId,
                 p == null ? -1 : p.likes, p == null ? -1 : p.following,
                 p != null ? p.followers : fans, p == null ? "" : p.signature,
@@ -244,6 +253,29 @@ public class CreatorPanel extends FrameLayout {
             return;
         }
         addCards(0);
+    }
+
+    private void bindHeader(ProfileHeader h) {
+        header = h;
+        h.setAvatarLive(liveRoom != null);
+        h.setOnAvatarClickListener(v -> {
+            if (listener != null) listener.onOpenLive(liveRoom);
+        });
+    }
+
+    /** 打开侧栏后静默判断作者是否开播，不阻塞资料/作品加载。 */
+    private void checkLive(final String id) {
+        Async.run(() -> {
+            try {
+                return App.get().api().liveRoomBySecUid(id);
+            } catch (Exception e) {
+                return null;
+            }
+        }, (room, error) -> {
+            if (!open || !id.equals(secUid)) return;
+            liveRoom = room;
+            if (header != null) header.setAvatarLive(room != null);
+        });
     }
 
     private void addCards(int from) {

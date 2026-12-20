@@ -1,6 +1,7 @@
 package com.android.douyin.tv;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -145,6 +146,8 @@ public class MainActivity extends Activity implements FeedView.Host {
         // 「我的」的预热挂在首屏成功之后（见 loadFeed），这里只负责把推荐流拉起来
         loadFeed();
         showPendingCrash();
+        LiveRoom startLive = takeLiveRoom(getIntent());
+        if (startLive != null) openLiveRoom(startLive);
     }
 
     /** 上次闪退的堆栈：存到 cache 里，下次启动用 toast 抖出来一行，方便拍照上报。 */
@@ -258,12 +261,44 @@ public class MainActivity extends Activity implements FeedView.Host {
         openSharedById(e.awemeId);
     }
 
+    /** 作者页等独立页面点直播头像：把主界面带回前台并直接进这个直播间。 */
+    public static void openLive(Context c, LiveRoom room) {
+        if (c == null || room == null) return;
+        Intent i = new Intent(c, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        i.putExtra("liveRoom", room);
+        c.startActivity(i);
+    }
+
+    /** 当前界面直接打开直播间；room 为空说明作者未开播。 */
+    public void openLiveRoom(LiveRoom room) {
+        if (room == null) {
+            toast("作者暂未开播");
+            return;
+        }
+        ShellPage p = pageFor(TAB_LIVE);
+        if (p instanceof LivePage) ((LivePage) p).openRoom(room);
+        selectTab(TAB_LIVE, true);
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        LiveRoom live = takeLiveRoom(intent);
+        if (live != null) {
+            openLiveRoom(live);
+            return;
+        }
         String id = intent == null ? null : intent.getStringExtra("shareAwemeId");
         if (id != null && !id.isEmpty()) openSharedById(id);
+    }
+
+    private static LiveRoom takeLiveRoom(Intent intent) {
+        if (intent == null) return null;
+        Object room = intent.getSerializableExtra("liveRoom");
+        intent.removeExtra("liveRoom");
+        return room instanceof LiveRoom ? (LiveRoom) room : null;
     }
 
     private void openSharedById(final String awemeId) {
@@ -981,9 +1016,7 @@ public class MainActivity extends Activity implements FeedView.Host {
             }
 
             @Override public void openLive(LiveRoom room) {
-                ShellPage p = pageFor(TAB_LIVE);
-                if (p instanceof LivePage) ((LivePage) p).openRoom(room);
-                selectTab(TAB_LIVE, true);
+                openLiveRoom(room);
             }
 
             @Override public void refreshDanmakuSettings() {

@@ -37,7 +37,9 @@ import com.google.android.exoplayer2.source.DefaultMediaSourceFactory;
 import com.google.android.exoplayer2.upstream.DefaultLoadErrorHandlingPolicy;
 
 import com.android.douyin.tv.App;
+import com.android.douyin.tv.MainActivity;
 import com.android.douyin.tv.model.Aweme;
+import com.android.douyin.tv.model.LiveRoom;
 import com.android.douyin.tv.ui.widget.FocusScrollView;
 import com.android.douyin.tv.ui.widget.LoadMoreFoot;
 import com.android.douyin.tv.ui.widget.ProfileHeader;
@@ -762,6 +764,12 @@ public class VideoPage extends FrameLayout {
                 if (!requestFocus()) {
                     android.view.ViewParent p = getParent();
                     if (p instanceof View) ((View) p).requestFocus();
+                }
+            }
+
+            @Override public void onOpenLive(LiveRoom room) {
+                if (getContext() instanceof MainActivity) {
+                    ((MainActivity) getContext()).openLiveRoom(room);
                 }
             }
         });

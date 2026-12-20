@@ -522,6 +522,12 @@ public class FollowPage extends ShellPage {
             @Override public void onOpenChanged(boolean open) {
                 host.onSidePanelChanged(open);
             }
+
+            @Override public void onOpenLive(LiveRoom room) {
+                if (getContext() instanceof MainActivity) {
+                    ((MainActivity) getContext()).openLiveRoom(room);
+                }
+            }
         });
     }
 

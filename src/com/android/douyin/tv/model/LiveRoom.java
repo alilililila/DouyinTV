@@ -3,12 +3,14 @@ package com.android.douyin.tv.model;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public class LiveRoom {
+public class LiveRoom implements Serializable {
+    private static final long serialVersionUID = 1L;
     public String id = "";
     public String title = "";
     public String cover = "";
