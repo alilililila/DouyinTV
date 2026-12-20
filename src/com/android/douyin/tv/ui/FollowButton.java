@@ -10,16 +10,39 @@ import android.widget.TextView;
 import com.android.douyin.tv.App;
 import com.android.douyin.tv.util.Async;
 
-/** 关注按钮：作者页和创作者侧栏共用同一套标签样式、异步请求与失败回滚。 */
+/** 关注按钮：作者页用动作按钮样式，创作者侧栏用 IP 标签样式；请求与状态回滚共用。 */
 public final class FollowButton {
     private FollowButton() {}
 
     public static TextView create(final FrameLayout noticeHost, final String secUid,
                                   boolean initialFollowed, final String nick) {
-        final boolean[] followed = {initialFollowed};
         final TextView btn = Ui.action(noticeHost.getContext(),
-                followed[0] ? "已关注" : "关注",
-                followed[0] ? IconView.CHECK : IconView.PLUS, !followed[0]);
+                initialFollowed ? "已关注" : "关注",
+                initialFollowed ? IconView.CHECK : IconView.PLUS, !initialFollowed);
+        bind(btn, noticeHost, secUid, initialFollowed, nick);
+        return btn;
+    }
+
+    /** 和 ProfileHeader 里 IP/性别标签同款的小圆角标签按钮。 */
+    public static TextView createTag(final FrameLayout noticeHost, final String secUid,
+                                     boolean initialFollowed, final String nick) {
+        final Context c = noticeHost.getContext();
+        final TextView btn = Ui.text(c, "", 11.5f, 0xB3FFFFFF, false);
+        btn.setSingleLine(true);
+        btn.setFocusable(true);
+        btn.setClickable(true);
+        btn.setPadding(Ui.dp(c, 7), Ui.dp(c, 3), Ui.dp(c, 7), Ui.dp(c, 3));
+        btn.setBackground(Ui.round(c, 0x1AFFFFFF, 5));
+        btn.setOnFocusChangeListener((v, has) ->
+                v.setBackground(Ui.round(c, has ? 0x33FFFFFF : 0x1AFFFFFF, 5)));
+        bind(btn, noticeHost, secUid, initialFollowed, nick);
+        return btn;
+    }
+
+    private static void bind(final TextView btn, final FrameLayout noticeHost, final String secUid,
+                             boolean initialFollowed, final String nick) {
+        final boolean[] followed = {initialFollowed};
+        btn.setText(followed[0] ? "已关注" : "关注");
         btn.setOnClickListener(v -> {
             final boolean target = !followed[0];
             followed[0] = target;
@@ -36,7 +59,6 @@ public final class FollowButton {
                 }
             });
         });
-        return btn;
     }
 
     private static boolean alive(View host) {
