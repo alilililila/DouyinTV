@@ -77,6 +77,7 @@ public final class DouyinEmoji {
         put("尴尬流汗", "😅"); put("戳手手", "👉👈");
         put("愉快", "😄"); put("不你不想", "🙅"); put("抱紧自己", "🤗"); put("绝", "💯");
         put("黄脸干杯", "🍻"); put("酷拽", "😎"); put("加功德", "🙏");
+        put("猪猪", "🐷"); put("赞同", "👍");
         put("九转大肠", android.os.Build.VERSION.SDK_INT >= 24 ? "🥘" : "🍲");
         put("隐身", android.os.Build.VERSION.SDK_INT >= 31 ? "🫥" : "🙈");
         put("红脸", "😳"); put("派对", "🎉"); put("不看", "🙈"); put("囧", "🙄"); put("斜眼", "😒");

@@ -144,7 +144,7 @@ public class DanmakuView extends View {
             if (ch == '[') {
                 int end = s.indexOf(']', i + 1);
                 int len = end - i - 1;
-                if (end > 0 && len >= 1 && len <= 8) {   // [表情]：1~8 个字符
+                if (end > 0 && len >= 1 && len <= 7) {   // [表情]：1~7 个字符
                     if (emojiOn) {
                         String emoji = DouyinEmoji.get(s.substring(i + 1, end));
                         if (emoji != null) sb.append(emoji);

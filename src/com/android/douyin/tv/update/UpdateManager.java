@@ -14,8 +14,7 @@ import com.android.douyin.tv.ui.widget.TvDialog;
 import com.android.douyin.tv.util.Async;
 
 /**
- * 检查更新：只在用户点「检查更新」时查一次 GitHub 最新 Release 的 tag，
- * 不自动检查、不下载；有新版本就给一个打开 GitHub 发布页的入口。
+ * 检查更新：仅查询 GitHub 最新 Release；手动检查可下载 APK，进入设置时按 10 分钟节流自动检查并提示。
  */
 public final class UpdateManager {
     private UpdateManager() {}
