@@ -286,29 +286,12 @@ public class ProfileActivity extends Activity {
         top.addView(back);
         View spacer = new View(this);
         top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-        final boolean[] followed = {App.get().api().isFollowed(secUid,
-                p != null && (p.followStatus == 1 || p.followStatus == 2))};
-        final TextView followBtn = Ui.action(this, followed[0] ? "已关注" : "关注",
-                followed[0] ? IconView.CHECK : IconView.PLUS, !followed[0]);
+        final TextView followBtn = com.android.douyin.tv.ui.FollowButton.create(content, secUid,
+                App.get().api().isFollowed(secUid,
+                        p != null && (p.followStatus == 1 || p.followStatus == 2)), nick);
         followBtn.setId(View.generateViewId());
         back.setNextFocusRightId(followBtn.getId());
         followBtn.setNextFocusLeftId(back.getId());
-        followBtn.setOnClickListener(v -> {
-            final boolean target = !followed[0];
-            followed[0] = target;
-            followBtn.setText(target ? "已关注" : "关注");
-            Async.run(() -> App.get().api().follow(secUid, null, target), (ok, err) -> {
-                if (isFinishing() || isDestroyed()) return;
-                if (!Boolean.TRUE.equals(ok)) {
-                    followed[0] = !target;
-                    followBtn.setText(!target ? "已关注" : "关注");
-                    String reason = App.get().api().lastLikeError();
-                    Ui.notice(content, reason == null || reason.isEmpty() ? "操作失败" : reason);
-                } else {
-                    Ui.notice(content, target ? ("已关注 " + nick) : ("已取消关注 " + nick));
-                }
-            });
-        });
         top.addView(followBtn);
         col.addView(top, Ui.margin(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 18));

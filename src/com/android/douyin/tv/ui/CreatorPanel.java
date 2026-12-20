@@ -228,6 +228,9 @@ public class CreatorPanel extends FrameLayout {
                 : (sample != null ? sample.authorFollowerCount : fallbackFans);
         ProfileHeader header = new ProfileHeader(c);
         bindHeader(header);
+        final boolean followed = App.get().api().isFollowed(id,
+                p != null && (p.followStatus == 1 || p.followStatus == 2));
+        header.setTagEnd(FollowButton.create(this, id, followed, name));
         header.bind(name, avatar, p == null ? "" : p.cover, p == null ? "" : p.uniqueId,
                 p == null ? -1 : p.likes, p == null ? -1 : p.following,
                 p != null ? p.followers : fans, p == null ? "" : p.signature,
