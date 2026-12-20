@@ -32,11 +32,21 @@ public final class UpdateManager {
         return name == null || name.isEmpty() ? "抖音TV" : "抖音TV " + name;
     }
 
-    /** 点「检查更新」：只走这一次请求，查完/失败都回调 onChange 刷新文字。 */
+    /** 点「检查更新」：查一次 GitHub 最新 Release，查完/失败都回调 onChange 刷新文字。 */
     public static void check(final Activity host, final Runnable onChange) {
+        start(host, onChange, true);
+    }
+
+    /** 进入设置页时自动检查一次：无更新不弹提示，只在行内显示状态。 */
+    public static void checkOnOpen(final Activity host, final Runnable onChange) {
+        start(host, onChange, false);
+    }
+
+    private static void start(final Activity host, final Runnable onChange, final boolean manual) {
         if (host == null || host.isFinishing()) return;
         if (checking) {
-            toast(host, "正在检查…");
+            runChange(onChange);
+            if (manual) toast(host, "正在检查…");
             return;
         }
         checking = true;
@@ -47,21 +57,20 @@ public final class UpdateManager {
             if (res == null) {
                 status = "检查失败";
                 runChange(onChange);
-                if (alive(host)) toast(host, "检查失败，请检查网络后重试");
+                if (manual && alive(host)) toast(host, "检查失败，请检查网络后重试");
                 return;
             }
             String current = UpdateChecker.versionName(host);
-            if (UpdateChecker.isNewer(res.tag, current)) {
-                status = "发现 " + res.tag;
-                runChange(onChange);
-                if (!alive(host)) return;
+            boolean newer = UpdateChecker.isNewer(res.tag, current);
+            status = newer ? "发现 " + res.tag : "已是最新";
+            runChange(onChange);
+            if (!alive(host)) return;
+            if (newer) {
                 TvDialog.confirm(host, "发现新版本 " + res.tag,
                         "当前版本 " + current + "，是否打开 GitHub 发布页下载？",
                         "去下载", () -> openUrl(host, res.url));
-            } else {
-                status = "已是最新";
-                runChange(onChange);
-                if (alive(host)) toast(host, "已是最新版本（" + res.tag + "）");
+            } else if (manual) {
+                toast(host, "已是最新版本（" + res.tag + "）");
             }
         });
     }

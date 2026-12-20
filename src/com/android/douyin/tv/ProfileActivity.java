@@ -77,13 +77,7 @@ public class ProfileActivity extends Activity {
         if (liveChecked || secUid == null || secUid.isEmpty()) return;
         liveChecked = true;
         final String id = secUid;
-        Async.run(() -> {
-            try {
-                return App.get().api().liveRoomBySecUid(id);
-            } catch (Exception e) {
-                return null;
-            }
-        }, (room, error) -> {
+        Async.run(() -> App.get().api().checkLive(id), (room, error) -> {
             if (isFinishing() || isDestroyed()) return;
             liveRoom = room;
             if (avatarRing != null) {
@@ -93,11 +87,7 @@ public class ProfileActivity extends Activity {
     }
 
     private void openAuthorLive() {
-        if (liveRoom != null) {
-            MainActivity.openLive(this, liveRoom);
-        } else {
-            android.widget.Toast.makeText(this, "作者暂未开播", android.widget.Toast.LENGTH_SHORT).show();
-        }
+        MainActivity.openLive(this, liveRoom);
     }
 
     /**

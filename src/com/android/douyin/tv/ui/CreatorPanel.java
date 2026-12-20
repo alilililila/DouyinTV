@@ -59,7 +59,7 @@ public class CreatorPanel extends FrameLayout {
         super(c);
         this.listener = listener;
         setVisibility(GONE);
-        setBackgroundColor(panelBackground(c));
+        setBackgroundColor(Ui.BG);
         FocusScrollView sv = new FocusScrollView(c);
         sv.setFillViewport(true);
         sv.setVerticalScrollBarEnabled(false);
@@ -72,10 +72,6 @@ public class CreatorPanel extends FrameLayout {
 
     public static int panelWidth(Context c) {
         return VideoPage.sidePanelWidth(c);
-    }
-
-    public static int panelBackground(Context c) {
-        return Ui.BG;
     }
 
     /** 页面挂载创作者侧栏：统一创建、布局和宽度。 */
@@ -201,7 +197,6 @@ public class CreatorPanel extends FrameLayout {
         body.removeAllViews();
         ProfileHeader header = new ProfileHeader(c);
         bindHeader(header);
-        header.setSheetBackgroundColor(panelBackground(c));
         header.bind(fallbackName, fallbackAvatar, "", "", -1, -1, fallbackFans,
                 "", "", "");
         body.addView(header, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 14)));
@@ -270,13 +265,7 @@ public class CreatorPanel extends FrameLayout {
     private void checkLive(final String id) {
         if (id == null || id.equals(liveCheckedFor)) return;
         liveCheckedFor = id;
-        Async.run(() -> {
-            try {
-                return App.get().api().liveRoomBySecUid(id);
-            } catch (Exception e) {
-                return null;
-            }
-        }, (room, error) -> {
+        Async.run(() -> App.get().api().checkLive(id), (room, error) -> {
             if (!open || !id.equals(secUid)) return;
             liveRoom = room;
             if (header != null) header.setAvatarLive(room != null);

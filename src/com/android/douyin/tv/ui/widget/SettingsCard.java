@@ -18,6 +18,7 @@ import com.android.douyin.tv.update.UpdateManager;
 import com.android.douyin.tv.util.Images;
 import com.android.douyin.tv.util.VideoCache;
 
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -82,7 +83,8 @@ public final class SettingsCard {
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setClipToPadding(false);
         LinearLayout list = Ui.column(act);
-        buildRows(act, list, host, null);
+        final Map<String, View> rows = new HashMap<>();
+        buildRows(act, list, host, rows);
         scroll.addView(list, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         panel.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, bodyH));
@@ -95,6 +97,11 @@ public final class SettingsCard {
         if (list.getChildCount() > 1) {
             final View first = list.getChildAt(1);
             first.post(first::requestFocus);
+        }
+        final View updateRow = rows.get("update");
+        if (updateRow != null) {
+            UpdateManager.checkOnOpen(act,
+                    () -> refreshSettingsValue(updateRow, UpdateManager::statusLabel));
         }
     }
 

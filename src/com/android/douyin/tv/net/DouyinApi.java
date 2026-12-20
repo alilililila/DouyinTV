@@ -795,29 +795,33 @@ public final class DouyinApi {
         return new FollowingLivePage(rooms, next, more && received > 0);
     }
 
-    /** 打开作者资料时静默检查是否开播：开播返回直播间，未开播返回 null。 */
-    public LiveRoom liveRoomBySecUid(String secUid) throws IOException {
-        if (secUid == null || secUid.isEmpty()) return null;
-        Map<String, String> p = new LinkedHashMap<>();
-        p.put("app_id", "1128");
-        p.put("live_id", "1");
-        p.put("type_id", "0");
-        p.put("room_id", "2");
-        p.put("sec_user_id", secUid);
-        String vf = cookies.get("s_v_web_id");
-        p.put("verifyFp", vf == null ? "" : vf);
-        Http.Resp r = Http.get("https://webcast.amemv.com/webcast/room/reflow/info/?" + Http.query(p),
-                Http.map("Accept", "application/json, text/plain, */*",
-                        "Referer", LIVE_HOST + "/", "Origin", LIVE_HOST), cookies);
-        JSONObject o = json(r);
-        JSONObject data = o == null ? null : o.optJSONObject("data");
-        JSONObject roomObj = data == null ? null : data.optJSONObject("room");
-        if (roomObj == null || roomObj.optInt("status", 0) != 2) return null;
-        LiveRoom room = LiveRoom.from(roomObj);
-        if (room == null) return null;
-        if (room.ownerSecUid == null || room.ownerSecUid.isEmpty()) room.ownerSecUid = secUid;
-        if (room.id.isEmpty() && !room.playable()) return null;
-        return room;
+    /** 后台静默检测作者是否开播：开播返回直播间，未开播或异常返回 null。 */
+    public LiveRoom checkLive(String secUid) {
+        try {
+            if (secUid == null || secUid.isEmpty()) return null;
+            Map<String, String> p = new LinkedHashMap<>();
+            p.put("app_id", "1128");
+            p.put("live_id", "1");
+            p.put("type_id", "0");
+            p.put("room_id", "2");
+            p.put("sec_user_id", secUid);
+            String vf = cookies.get("s_v_web_id");
+            p.put("verifyFp", vf == null ? "" : vf);
+            Http.Resp r = Http.get("https://webcast.amemv.com/webcast/room/reflow/info/?" + Http.query(p),
+                    Http.map("Accept", "application/json, text/plain, */*",
+                            "Referer", LIVE_HOST + "/", "Origin", LIVE_HOST), cookies);
+            JSONObject o = json(r);
+            JSONObject data = o == null ? null : o.optJSONObject("data");
+            JSONObject roomObj = data == null ? null : data.optJSONObject("room");
+            if (roomObj == null || roomObj.optInt("status", 0) != 2) return null;
+            LiveRoom room = LiveRoom.from(roomObj);
+            if (room == null) return null;
+            if (room.ownerSecUid == null || room.ownerSecUid.isEmpty()) room.ownerSecUid = secUid;
+            if (room.id.isEmpty() && !room.playable()) return null;
+            return room;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** 关注直播条目缺少流地址时，按 web_rid 进入直播间详情补全。 */

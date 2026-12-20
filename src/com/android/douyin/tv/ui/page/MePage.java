@@ -398,6 +398,18 @@ public class MePage extends ShellPage {
         ensureTabLoaded(index);
         renderContent();
         fadeInContent();
+        if (index == TAB_ABOUT) checkUpdateOnEnter();
+    }
+
+    private void checkUpdateOnEnter() {
+        final Activity act = (Activity) getContext();
+        if (act == null) return;
+        com.android.douyin.tv.update.UpdateManager.checkOnOpen(act, () -> {
+            View row = settingRowMap.get("update");
+            if (row != null && row.getTag() instanceof TextView) {
+                ((TextView) row.getTag()).setText(com.android.douyin.tv.update.UpdateManager.statusLabel());
+            }
+        });
     }
 
     /** 只淡入内容子项，不对 contentHost 整体做 alpha：贴满屏的网格超出 contentHost 边界，整层透明会把左右边切黑。 */

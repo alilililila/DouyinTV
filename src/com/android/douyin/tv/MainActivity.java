@@ -263,7 +263,11 @@ public class MainActivity extends Activity implements FeedView.Host {
 
     /** 作者页等独立页面点直播头像：把主界面带回前台并直接进这个直播间。 */
     public static void openLive(Context c, LiveRoom room) {
-        if (c == null || room == null) return;
+        if (c == null) return;
+        if (room == null) {
+            Toast.makeText(c, "作者暂未开播", Toast.LENGTH_SHORT).show();
+            return;
+        }
         Intent i = new Intent(c, MainActivity.class);
         i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         i.putExtra("liveRoom", room);

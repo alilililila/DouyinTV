@@ -485,10 +485,10 @@ public final class Store {
         prefs.edit().putString("live_quality", q).apply();
     }
 
-    /** 直播音量增强（dB）：上游默认 +6dB，与短视频响度对齐。 */
+    /** 直播音量增强（dB），默认关闭。 */
     public int liveAudioGainDb() {
-        int v = prefs.getInt("live_audio_gain_db", 6);
-        return (v == 0 || v == 6 || v == 9 || v == 12) ? v : 6;
+        int v = prefs.getInt("live_audio_gain_db", 0);
+        return (v == 0 || v == 6 || v == 9 || v == 12) ? v : 0;
     }
 
     public void setLiveAudioGainDb(int db) {

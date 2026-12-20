@@ -134,11 +134,6 @@ public class ProfileHeader extends LinearLayout {
         addView(sheet, sheetLp);
     }
 
-    /** 加载占位时把中间资料卡设成和侧栏一样的底色。 */
-    public void setSheetBackgroundColor(int color) {
-        sheet.setBackgroundColor(color);
-    }
-
     /** 作者正在直播时头像外圈变红，点击头像进直播间。 */
     public void setAvatarLive(boolean live) {
         avatarRing.setBackgroundColor(live ? Ui.VIDEO_ACCENT : 0xFFFFFFFF);
