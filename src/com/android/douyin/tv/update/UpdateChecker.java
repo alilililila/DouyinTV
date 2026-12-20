@@ -3,12 +3,14 @@ package com.android.douyin.tv.update;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Locale;
 
 /** 查 GitHub 仓库最新 Release 的 tag。所有异常都吞掉，失败返回 null，绝不向外抛。 */
 final class UpdateChecker {
@@ -20,11 +22,12 @@ final class UpdateChecker {
     private static final int CONNECT_TIMEOUT_MS = 4000, READ_TIMEOUT_MS = 6000;
 
     static final class Result {
-        final String tag, url;
+        final String tag, url, apkUrl;
 
-        Result(String tag, String url) {
+        Result(String tag, String url, String apkUrl) {
             this.tag = tag;
             this.url = url;
+            this.apkUrl = apkUrl;
         }
     }
 
@@ -60,11 +63,32 @@ final class UpdateChecker {
             if (tag.isEmpty()) return null;
             String url = j.optString("html_url", "").trim();
             if (!url.startsWith(REPO + "/releases/")) url = REPO + "/releases/latest";
-            return new Result(tag, url);
+            return new Result(tag, url, apkAsset(j));
         } catch (Throwable e) {
             return null;
         } finally {
             if (h != null) h.disconnect();
+        }
+    }
+
+    /** 取 Release 里的 APK 资产地址；优先 api19/4.4 包，没有则返回 null 交给浏览器兜底。 */
+    private static String apkAsset(JSONObject release) {
+        try {
+            JSONArray assets = release.optJSONArray("assets");
+            if (assets == null) return null;
+            String first = null;
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject a = assets.optJSONObject(i);
+                if (a == null) continue;
+                String name = a.optString("name", "");
+                String u = a.optString("browser_download_url", "");
+                if (!name.toLowerCase(Locale.US).endsWith(".apk") || !u.startsWith("https://")) continue;
+                if (name.contains("api19") || name.contains("android4.4")) return u;
+                if (first == null) first = u;
+            }
+            return first;
+        } catch (Throwable e) {
+            return null;
         }
     }
 

@@ -68,10 +68,15 @@ public final class UpdateManager {
             if (newer) {
                 if (manual) {
                     TvDialog.confirm(host, "发现新版本 " + res.tag,
-                            "当前版本 " + current + "，是否打开 GitHub 发布页下载？",
-                            "去下载", () -> openUrl(host, res.url));
+                            "当前版本 " + current + "，是否直接下载安装？下载失败会自动打开浏览器。",
+                            "去下载", () -> {
+                                if (res.apkUrl == null
+                                        || !UpdateDownloader.start(host, res.apkUrl, res.tag, res.url)) {
+                                    UpdateDownloader.openBrowser(host, res.url);
+                                }
+                            });
                 } else {
-                    toast(host, "发现新版本 " + res.tag + "，点“检查更新”可前往下载");
+                    toast(host, "发现新版本 " + res.tag + "，点“检查更新”可下载");
                 }
             } else if (manual) {
                 toast(host, "已是最新版本（" + res.tag + "）");
@@ -110,7 +115,7 @@ public final class UpdateManager {
         return !host.isFinishing() && (Build.VERSION.SDK_INT < 17 || !host.isDestroyed());
     }
 
-    private static void toast(Activity host, String s) {
+    static void toast(Activity host, String s) {
         try {
             FrameLayout content = (FrameLayout) host.findViewById(android.R.id.content);
             if (content != null) Ui.notice(content, s);
