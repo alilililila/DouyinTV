@@ -1561,6 +1561,10 @@ public final class DouyinApi {
         return fallback;
     }
 
+    public boolean isFollowed(String secUid, UserProfile profile) {
+        return isFollowed(secUid, profile != null && profile.isFollowed());
+    }
+
     /** 关注 / 取消关注：和点赞/收藏共用重试、失败归类逻辑。 */
     public boolean follow(String secUid, String uid, boolean follow) {
         lastLikeError = "";

@@ -23,6 +23,10 @@ public class UserProfile {
     /** 0 未关注，1 已关注，2 互关。 */
     public int followStatus;
 
+    public boolean isFollowed() {
+        return followStatus == 1 || followStatus == 2;
+    }
+
     public static UserProfile from(JSONObject user) {
         if (user == null) return null;
         UserProfile p = new UserProfile();

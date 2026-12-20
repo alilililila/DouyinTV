@@ -287,8 +287,7 @@ public class ProfileActivity extends Activity {
         View spacer = new View(this);
         top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
         final TextView followBtn = com.android.douyin.tv.ui.FollowButton.create(content, secUid,
-                App.get().api().isFollowed(secUid,
-                        p != null && (p.followStatus == 1 || p.followStatus == 2)), nick);
+                App.get().api().isFollowed(secUid, p), nick);
         followBtn.setId(View.generateViewId());
         back.setNextFocusRightId(followBtn.getId());
         followBtn.setNextFocusLeftId(back.getId());

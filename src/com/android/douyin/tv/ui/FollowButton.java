@@ -16,10 +16,8 @@ public final class FollowButton {
 
     public static TextView create(final FrameLayout noticeHost, final String secUid,
                                   boolean initialFollowed, final String nick) {
-        final TextView btn = Ui.action(noticeHost.getContext(),
-                initialFollowed ? "已关注" : "关注",
-                initialFollowed ? IconView.CHECK : IconView.PLUS, !initialFollowed);
-        bind(btn, noticeHost, secUid, initialFollowed, nick);
+        final TextView btn = Ui.action(noticeHost.getContext(), "", -1, !initialFollowed);
+        bind(btn, noticeHost, secUid, initialFollowed, nick, false);
         return btn;
     }
 
@@ -35,23 +33,23 @@ public final class FollowButton {
         btn.setBackground(Ui.round(c, 0x1AFFFFFF, 5));
         btn.setOnFocusChangeListener((v, has) ->
                 v.setBackground(Ui.round(c, has ? 0x33FFFFFF : 0x1AFFFFFF, 5)));
-        bind(btn, noticeHost, secUid, initialFollowed, nick);
+        bind(btn, noticeHost, secUid, initialFollowed, nick, true);
         return btn;
     }
 
     private static void bind(final TextView btn, final FrameLayout noticeHost, final String secUid,
-                             boolean initialFollowed, final String nick) {
+                             boolean initialFollowed, final String nick, final boolean tag) {
         final boolean[] followed = {initialFollowed};
-        btn.setText(followed[0] ? "已关注" : "关注");
+        updateLabel(btn, followed[0], tag);
         btn.setOnClickListener(v -> {
             final boolean target = !followed[0];
             followed[0] = target;
-            btn.setText(target ? "已关注" : "关注");
+            updateLabel(btn, target, tag);
             Async.run(() -> App.get().api().follow(secUid, null, target), (ok, err) -> {
                 if (!alive(noticeHost)) return;
                 if (!Boolean.TRUE.equals(ok)) {
                     followed[0] = !target;
-                    btn.setText(!target ? "已关注" : "关注");
+                    updateLabel(btn, !target, tag);
                     String reason = App.get().api().lastLikeError();
                     Ui.notice(noticeHost, reason == null || reason.isEmpty() ? "操作失败" : reason);
                 } else {
@@ -59,6 +57,20 @@ public final class FollowButton {
                 }
             });
         });
+    }
+
+    /** 未关注：加号 + 关注；已关注：只显示已关注。 */
+    private static void updateLabel(TextView btn, boolean followed, boolean tag) {
+        btn.setText(followed ? "已关注" : "关注");
+        if (followed) {
+            btn.setCompoundDrawables(null, null, null, null);
+            btn.setCompoundDrawablePadding(0);
+        } else if (tag) {
+            Ui.icon(btn, IconView.PLUS, 0xB3FFFFFF, 12);
+            btn.setCompoundDrawablePadding(Ui.dp(btn.getContext(), 3));
+        } else {
+            Ui.icon(btn, IconView.PLUS, btn.getCurrentTextColor(), 18);
+        }
     }
 
     private static boolean alive(View host) {
