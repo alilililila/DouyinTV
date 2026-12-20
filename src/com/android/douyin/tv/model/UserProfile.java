@@ -20,6 +20,8 @@ public class UserProfile {
     public long following;
     public long awemes;
     public long likes;
+    /** 0 未关注，1 已关注，2 互关。 */
+    public int followStatus;
 
     public static UserProfile from(JSONObject user) {
         if (user == null) return null;
@@ -55,6 +57,7 @@ public class UserProfile {
         p.following = user.optLong("following_count");
         p.awemes = user.optLong("aweme_count");
         p.likes = user.optLong("total_favorited");
+        p.followStatus = user.optInt("follow_status", 0);
         return p;
     }
 
@@ -73,6 +76,7 @@ public class UserProfile {
             o.put("following_count", following);
             o.put("aweme_count", awemes);
             o.put("total_favorited", likes);
+            o.put("follow_status", followStatus);
         } catch (Exception ignored) {
         }
         return o;

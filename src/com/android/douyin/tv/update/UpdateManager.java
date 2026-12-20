@@ -8,6 +8,7 @@ import android.os.Build;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import com.android.douyin.tv.App;
 import com.android.douyin.tv.ui.Ui;
 import com.android.douyin.tv.ui.widget.TvDialog;
 import com.android.douyin.tv.util.Async;
@@ -21,10 +22,12 @@ public final class UpdateManager {
 
     private static volatile boolean checking;
     private static volatile String status = "";
+    /** 自动检查的节流间隔：和资料/列表缓存的 10 分钟一致，打开设置没必要每次都打接口。 */
+    private static final long CHECK_INTERVAL_MS = 10 * 60_000L;
 
     /** 设置里「检查更新」右侧状态文字。 */
     public static String statusLabel() {
-        return status;
+        return status.isEmpty() ? "检查更新" : status;
     }
 
     public static String versionLabel(Context c) {
@@ -37,8 +40,20 @@ public final class UpdateManager {
         start(host, onChange, true);
     }
 
-    /** 进入设置页时自动检查一次：无更新不弹提示，只在行内显示状态。 */
+    /** 进入设置页时自动检查一次：10 分钟内已查过就跳过；无更新不弹提示，只在行内显示状态。 */
     public static void checkOnOpen(final Activity host, final Runnable onChange) {
+        if (host == null || host.isFinishing()) return;
+        long last = 0L;
+        try {
+            if (App.get() != null && App.get().store() != null) {
+                last = App.get().store().lastUpdateCheckAt();
+            }
+        } catch (Throwable ignored) {}
+        long now = System.currentTimeMillis();
+        if (last > 0L && now >= last && now - last < CHECK_INTERVAL_MS) {
+            runChange(onChange);
+            return;
+        }
         start(host, onChange, false);
     }
 
@@ -54,6 +69,11 @@ public final class UpdateManager {
         runChange(onChange);
         Async.run(UpdateChecker::check, (res, err) -> {
             checking = false;
+            try {
+                if (App.get() != null && App.get().store() != null) {
+                    App.get().store().markUpdateChecked(System.currentTimeMillis());
+                }
+            } catch (Throwable ignored) {}
             if (res == null) {
                 status = "检查失败";
                 runChange(onChange);

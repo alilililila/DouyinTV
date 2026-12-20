@@ -40,6 +40,8 @@ public final class DouyinApi {
     private final java.util.concurrent.atomic.AtomicLong likeRevision = new java.util.concurrent.atomic.AtomicLong();
     private final Map<String, Boolean> likedInSession =
             new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, Boolean> followedInSession =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private volatile String lastLikeError = "";
     private volatile boolean lastLikeAuthError = false;
     private final Set<String> reportedWatchIds = Collections.newSetFromMap(new ConcurrentHashMap<>());
@@ -1550,7 +1552,90 @@ public final class DouyinApi {
         return ok;
     }
 
-    /** 互动写接口（点赞 / 收藏）失败时统一归类：会话失效、滑块、签名不通过、接口自带提示。 */
+    /** 作者是否已关注：本次会话内以刚操作的结果为准，否则用资料接口返回的 follow_status。 */
+    public boolean isFollowed(String secUid, boolean fallback) {
+        if (secUid != null && !secUid.isEmpty()) {
+            Boolean cached = followedInSession.get(secUid);
+            if (cached != null) return cached;
+        }
+        return fallback;
+    }
+
+    /** 关注 / 取消关注：和点赞/收藏共用重试、失败归类逻辑。 */
+    public boolean follow(String secUid, String uid, boolean follow) {
+        lastLikeError = "";
+        lastLikeAuthError = false;
+        if (!loggedIn()) {
+            lastLikeAuthError = true;
+            lastLikeError = "请先扫码登录";
+            return false;
+        }
+        String cleanSec = secUid == null ? "" : secUid.trim();
+        String cleanUid = uid == null ? "" : uid.trim();
+        if (cleanSec.isEmpty() && cleanUid.isEmpty()) {
+            lastLikeError = "缺少作者标识";
+            return false;
+        }
+        try {
+            boolean ok = commitFollow(cleanSec, cleanUid, follow, LIKE_TRIES);
+            if (ok) {
+                lastLikeError = "";
+                lastLikeAuthError = false;
+                if (!cleanSec.isEmpty()) followedInSession.put(cleanSec, follow);
+            }
+            return ok;
+        } catch (Exception e) {
+            android.util.Log.d("dytv-actions", (follow ? "follow" : "unfollow") + " error " + e);
+            lastLikeError = e.getMessage() == null ? "网络异常" : e.getMessage();
+            return false;
+        }
+    }
+
+    private boolean commitFollow(String secUid, String uid, boolean follow, int retriesLeft) throws IOException {
+        Map<String, String> p = base();
+        String svid = ensureVerifyFp();
+        p.put("verifyFp", svid);
+        p.put("fp", svid);
+        p.put("msToken", cookies.get("msToken"));
+        Map<String, String> body = new LinkedHashMap<>();
+        if (!uid.isEmpty()) body.put("user_id", uid);
+        if (!secUid.isEmpty()) body.put("sec_user_id", secUid);
+        body.put("type", follow ? "1" : "0");
+        body.put("from", "19");
+        body.put("from_pre", "0");
+        body.put("channel_id", "0");
+        String referer = !secUid.isEmpty() ? HOST + "/user/" + Http.enc(secUid) : HOST + "/?recommend=1";
+        Http.Resp r = postSignedForm("/aweme/v1/web/commit/follow/user/", p, Http.query(body), referer, true);
+        JSONObject o = json(r);
+        int code = o == null ? -1 : o.optInt("status_code", -1);
+        boolean ok = o != null && code == 0;
+        String bdt = r.header("X-Vc-Bdturing-Parameters");
+        String tgRes = r.header("Bd-Ticket-Guard-Result");
+        if (!ok && r.status == 403) {
+            // 个别账号要求把表单参数放到 query 上再签一次
+            Map<String, String> p2 = base();
+            p2.putAll(body);
+            p2.put("verifyFp", svid);
+            p2.put("fp", svid);
+            p2.put("msToken", cookies.get("msToken"));
+            r = postSignedForm("/aweme/v1/web/commit/follow/user/", p2, "", referer, true);
+            o = json(r);
+            code = o == null ? -1 : o.optInt("status_code", -1);
+            ok = o != null && code == 0;
+            bdt = r.header("X-Vc-Bdturing-Parameters");
+            tgRes = r.header("Bd-Ticket-Guard-Result");
+        }
+        if (!ok && retriesLeft > 0 && diggRetryable(r, o, code, bdt, tgRes)) {
+            cookies.put("s_v_web_id", verifyFp());
+            try { bootstrap(true); } catch (Throwable ignored) {}
+            try { Thread.sleep(retriesLeft >= LIKE_TRIES ? 400L : 1000L); } catch (InterruptedException ignored) {}
+            return commitFollow(secUid, uid, follow, retriesLeft - 1);
+        }
+        if (!ok) describeActionFailure(r, o, code, bdt, tgRes);
+        return ok;
+    }
+
+    /** 互动写接口（点赞 / 收藏 / 关注）失败时统一归类：会话失效、滑块、签名不通过、接口自带提示。 */
     private void describeActionFailure(Http.Resp r, JSONObject o, int code, String bdt, String tgRes) {
         if (code == 8) {
             lastLikeAuthError = true;
@@ -2185,6 +2270,7 @@ public final class DouyinApi {
         cachedSelfUser = null;
         selfUserAt = 0;
         likedInSession.clear();
+        followedInSession.clear();
         likeRevision.incrementAndGet();
         ticketGuard.clear();
         cookies.clear();

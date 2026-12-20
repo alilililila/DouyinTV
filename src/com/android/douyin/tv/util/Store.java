@@ -153,6 +153,15 @@ public final class Store {
         prefs.edit().putString("profile_" + name, p.toJson().toString()).apply();
     }
 
+    /** 上次检查软件更新的时间（只复用 data 偏好缓存，不额外建文件）。 */
+    public long lastUpdateCheckAt() {
+        return prefs.getLong("update_check_at", 0L);
+    }
+
+    public void markUpdateChecked(long at) {
+        prefs.edit().putLong("update_check_at", at).apply();
+    }
+
     public void clearListCache() {
         // 先同步清内存里的 prefs，避免换号后立刻 hydrate 读到上一个号；再排进写队列清掉可能还在排队的旧写入
         prefs.edit().remove("list_works").remove("list_likes").remove("list_collects")

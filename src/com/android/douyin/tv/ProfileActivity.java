@@ -277,6 +277,8 @@ public class ProfileActivity extends Activity {
         sv.addView(col, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        String nick = p != null && p.nickname != null && !p.nickname.isEmpty()
+                ? p.nickname : (fallbackName == null || fallbackName.isEmpty() ? "抖音作者" : fallbackName);
         LinearLayout top = Ui.row(this);
         final TextView back = Ui.action(this, "返回", IconView.BACK, false);
         back.setId(View.generateViewId());
@@ -284,8 +286,30 @@ public class ProfileActivity extends Activity {
         top.addView(back);
         View spacer = new View(this);
         top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-        TextView label = Ui.text(this, "作者主页", 12, Ui.TEXT_3, false);
-        top.addView(label);
+        final boolean[] followed = {App.get().api().isFollowed(secUid,
+                p != null && (p.followStatus == 1 || p.followStatus == 2))};
+        final TextView followBtn = Ui.action(this, followed[0] ? "已关注" : "关注",
+                followed[0] ? IconView.CHECK : IconView.PLUS, !followed[0]);
+        followBtn.setId(View.generateViewId());
+        back.setNextFocusRightId(followBtn.getId());
+        followBtn.setNextFocusLeftId(back.getId());
+        followBtn.setOnClickListener(v -> {
+            final boolean target = !followed[0];
+            followed[0] = target;
+            followBtn.setText(target ? "已关注" : "关注");
+            Async.run(() -> App.get().api().follow(secUid, null, target), (ok, err) -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!Boolean.TRUE.equals(ok)) {
+                    followed[0] = !target;
+                    followBtn.setText(!target ? "已关注" : "关注");
+                    String reason = App.get().api().lastLikeError();
+                    Ui.notice(content, reason == null || reason.isEmpty() ? "操作失败" : reason);
+                } else {
+                    Ui.notice(content, target ? ("已关注 " + nick) : ("已取消关注 " + nick));
+                }
+            });
+        });
+        top.addView(followBtn);
         col.addView(top, Ui.margin(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 18));
 
@@ -293,8 +317,6 @@ public class ProfileActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setBackground(Ui.roundStroke(this, Ui.BG, 20, Ui.SEPARATOR, 1));
         Ui.padding(header, 26, 20, 26, 20);
-        String nick = p != null && p.nickname != null && !p.nickname.isEmpty()
-                ? p.nickname : (fallbackName == null || fallbackName.isEmpty() ? "抖音作者" : fallbackName);
         RoundFrame ring = RoundFrame.circle(this);
         ring.setBackgroundColor(liveRoom != null ? Ui.VIDEO_ACCENT : 0xFFFFFFFF);
         ring.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
