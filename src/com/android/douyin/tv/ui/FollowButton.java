@@ -2,7 +2,7 @@ package com.android.douyin.tv.ui;
 
 import android.app.Activity;
 import android.content.Context;
-import android.os.Build;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -59,28 +59,23 @@ public final class FollowButton {
         });
     }
 
-    /** 未关注：加号 + 关注；已关注：只显示已关注。 */
+    /** 未关注：加粗加号 + 关注；已关注：只显示已关注。 */
     private static void updateLabel(TextView btn, boolean followed, boolean tag) {
         btn.setText(followed ? "已关注" : "关注");
         if (followed) {
             btn.setCompoundDrawables(null, null, null, null);
             btn.setCompoundDrawablePadding(0);
-        } else if (tag) {
-            Ui.icon(btn, IconView.PLUS, 0xB3FFFFFF, 12);
-            btn.setCompoundDrawablePadding(Ui.dp(btn.getContext(), 3));
-        } else {
-            Ui.icon(btn, IconView.PLUS, btn.getCurrentTextColor(), 18);
+            return;
         }
+        Ui.icon(btn, IconView.PLUS, tag ? 0xB3FFFFFF : btn.getCurrentTextColor(), tag ? 12 : 18);
+        if (tag) btn.setCompoundDrawablePadding(Ui.dp(btn.getContext(), 3));
+        Drawable d = btn.getCompoundDrawables()[0];
+        if (d instanceof IconDrawable) ((IconDrawable) d).setStrokeWidth(3.0f);
     }
 
     private static boolean alive(View host) {
         if (host.getWindowToken() == null) return false;
         Context c = host.getContext();
-        if (c instanceof Activity) {
-            Activity a = (Activity) c;
-            if (a.isFinishing()) return false;
-            if (Build.VERSION.SDK_INT >= 17 && a.isDestroyed()) return false;
-        }
-        return true;
+        return !(c instanceof Activity) || (!((Activity) c).isFinishing() && !((Activity) c).isDestroyed());
     }
 }

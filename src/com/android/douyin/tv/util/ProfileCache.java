@@ -116,8 +116,7 @@ public final class ProfileCache {
         Async.run(() -> {
             UserProfile p = known;
             DouyinApi.AwemePage page = knownPage;
-            boolean needProfile = p == null || !p.hasFollowStatus;
-            if (needProfile) {
+            if (p == null || !p.hasFollowStatus) {
                 try {
                     UserProfile fresh = com.android.douyin.tv.App.get().api().profile(secUid);
                     if (fresh != null) p = fresh;

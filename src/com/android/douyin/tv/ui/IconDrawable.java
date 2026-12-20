@@ -18,11 +18,13 @@ public final class IconDrawable extends Drawable {
     private final CornerPathEffect softer = new CornerPathEffect(1.1f);
     private int type, color;
     private boolean filled;
+    private float strokeWidth = STROKE;
 
     public IconDrawable(int type, int color) { this.type = type; this.color = color; }
     public void setColor(int value) { color = value; invalidateSelf(); }
     public void setType(int value) { type = value; invalidateSelf(); }
     public void setFilled(boolean value) { filled = value; invalidateSelf(); }
+    public void setStrokeWidth(float value) { strokeWidth = value; invalidateSelf(); }
 
     private void stroke() { paint.setStyle(Paint.Style.STROKE); paint.setPathEffect(null); }
     private void fill(CornerPathEffect round) { paint.setStyle(Paint.Style.FILL); paint.setPathEffect(round); }
@@ -66,7 +68,7 @@ public final class IconDrawable extends Drawable {
         float[] off = optical(type);
         canvas.translate(off[0], off[1]);
         paint.setColor(color);
-        paint.setStrokeWidth(STROKE);
+        paint.setStrokeWidth(strokeWidth);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
         stroke();

@@ -5,7 +5,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -146,19 +145,9 @@ public class ProfileHeader extends LinearLayout {
         avatarBox.setClickable(l != null);
     }
 
-    /** 放在 IP/性别标签行末尾的控件（例如关注按钮）；bind 时保留。 */
+    /** 放在 IP/性别标签行末尾的控件（例如关注按钮），bind 时附到该行。 */
     public void setTagEnd(View v) {
-        if (tagEnd != null && tagEnd.getParent() instanceof ViewGroup) {
-            ((ViewGroup) tagEnd.getParent()).removeView(tagEnd);
-        }
         tagEnd = v;
-        if (tagEnd == null) return;
-        if (tagEnd.getParent() instanceof ViewGroup) {
-            ((ViewGroup) tagEnd.getParent()).removeView(tagEnd);
-        }
-        LinearLayout.LayoutParams lp = Ui.margin(-2, -2, 0, 0, 0, 0);
-        tagRow.addView(tagEnd, lp);
-        tagRow.setVisibility(VISIBLE);
     }
 
     /** 放在昵称/抖音号两行右侧的按钮（「我的」页的登录/退出），和文字同一行对齐。 */

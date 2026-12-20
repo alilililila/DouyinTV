@@ -43,12 +43,8 @@ public final class UpdateManager {
     /** 进入设置页时自动检查一次：10 分钟内已查过就跳过；无更新不弹提示，只在行内显示状态。 */
     public static void checkOnOpen(final Activity host, final Runnable onChange) {
         if (host == null || host.isFinishing()) return;
-        long last = 0L;
-        try {
-            if (App.get() != null && App.get().store() != null) {
-                last = App.get().store().lastUpdateCheckAt();
-            }
-        } catch (Throwable ignored) {}
+        com.android.douyin.tv.util.Store store = store();
+        long last = store == null ? 0L : store.lastUpdateCheckAt();
         long now = System.currentTimeMillis();
         if (last > 0L && now >= last && now - last < CHECK_INTERVAL_MS) {
             runChange(onChange);
@@ -69,11 +65,8 @@ public final class UpdateManager {
         runChange(onChange);
         Async.run(UpdateChecker::check, (res, err) -> {
             checking = false;
-            try {
-                if (App.get() != null && App.get().store() != null) {
-                    App.get().store().markUpdateChecked(System.currentTimeMillis());
-                }
-            } catch (Throwable ignored) {}
+            com.android.douyin.tv.util.Store store = store();
+            if (store != null) store.markUpdateChecked(System.currentTimeMillis());
             if (res == null) {
                 status = "检查失败";
                 runChange(onChange);
@@ -121,6 +114,15 @@ public final class UpdateManager {
             host.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Throwable e) {
             toast(host, "没有可用的浏览器，地址：" + url);
+        }
+    }
+
+    private static com.android.douyin.tv.util.Store store() {
+        try {
+            App app = App.get();
+            return app == null ? null : app.store();
+        } catch (Throwable e) {
+            return null;
         }
     }
 
