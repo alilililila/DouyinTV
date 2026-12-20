@@ -45,6 +45,7 @@ public class CreatorPanel extends FrameLayout {
     private LoadMoreFoot foot;
     private ProfileHeader header;
     private LiveRoom liveRoom;
+    private String liveCheckedFor = "";
     private boolean open;
     private String secUid = "";
     private String fallbackName = "";
@@ -104,6 +105,7 @@ public class CreatorPanel extends FrameLayout {
         fallbackFans = fans;
         open = true;
         liveRoom = null;
+        liveCheckedFor = "";
         android.view.ViewGroup.LayoutParams lp = getLayoutParams();
         if (lp instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) lp;
@@ -123,7 +125,6 @@ public class CreatorPanel extends FrameLayout {
         } else {
             renderLoading();
         }
-        checkLive(id);
         if (cached != null && cached.complete()) return;
         ProfileCache.fetch(id, (resolved, p, page) -> {
             if (!open || !resolved.equals(secUid)) return;
@@ -247,12 +248,14 @@ public class CreatorPanel extends FrameLayout {
         loadingMore = false;
 
         if (posts.isEmpty()) {
-            if (page == null) return; // 只有资料长缓存、作品还在补拉，不显示空提示
-            TextView empty = Ui.text(c, "这个作者暂时没有可播放的作品", 13, Ui.TEXT_3, false);
-            body.addView(empty, Ui.margin(-1, -2, Ui.dp(c, 22), Ui.dp(c, 10), Ui.dp(c, 22), 0));
-            return;
+            if (page != null) {
+                TextView empty = Ui.text(c, "这个作者暂时没有可播放的作品", 13, Ui.TEXT_3, false);
+                body.addView(empty, Ui.margin(-1, -2, Ui.dp(c, 22), Ui.dp(c, 10), Ui.dp(c, 22), 0));
+            }
+        } else {
+            addCards(0);
         }
-        addCards(0);
+        checkLive(id);
     }
 
     private void bindHeader(ProfileHeader h) {
@@ -263,8 +266,10 @@ public class CreatorPanel extends FrameLayout {
         });
     }
 
-    /** 打开侧栏后静默判断作者是否开播，不阻塞资料/作品加载。 */
+    /** 内容渲染完成后再静默判断作者是否开播，不占用资料/作品加载。 */
     private void checkLive(final String id) {
+        if (id == null || id.equals(liveCheckedFor)) return;
+        liveCheckedFor = id;
         Async.run(() -> {
             try {
                 return App.get().api().liveRoomBySecUid(id);

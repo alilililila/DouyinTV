@@ -42,6 +42,7 @@ public class ProfileActivity extends Activity {
     private boolean loadingMore;
     private boolean backDown;
     private RoundFrame avatarRing;
+    private View avatarRef;
     private LiveRoom liveRoom;
     private boolean liveChecked;
 
@@ -69,7 +70,6 @@ public class ProfileActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         loading();
-        checkLive();
         load();
     }
 
@@ -330,8 +330,14 @@ public class ProfileActivity extends Activity {
         }
         FrameLayout avatarBox = new FrameLayout(this);
         avatarBox.addView(ring, new FrameLayout.LayoutParams(-1, -1));
+        avatarBox.setFocusable(true);
         avatarBox.setClickable(true);
         avatarBox.setOnClickListener(v -> openAuthorLive());
+        com.android.douyin.tv.compat.Compat.noFocusHighlight(avatarBox);
+        avatarBox.setOnFocusChangeListener((v, has) -> v.animate()
+                .scaleX(has ? 1.08f : 1f).scaleY(has ? 1.08f : 1f)
+                .setDuration(120).start());
+        avatarRef = avatarBox;
         header.addView(avatarBox, Ui.lp(Ui.dp(this, 84), Ui.dp(this, 84)));
         LinearLayout text = Ui.column(this);
         Ui.padding(text, 20, 0, 16, 0);
@@ -396,6 +402,7 @@ public class ProfileActivity extends Activity {
         }
         content.addView(sv, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        checkLive();
         if (grid != null) grid.post(grid::focusFirst);
         else back.requestFocus();
     }
@@ -441,15 +448,26 @@ public class ProfileActivity extends Activity {
         }
         if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
             View focus = getCurrentFocus();
-            if (key == android.view.KeyEvent.KEYCODE_DPAD_UP
-                    && focus != null && gridRef != null && gridRef.isTopRowFocus(focus) && backRef != null) {
-                backRef.requestFocus();
-                return true;
+            if (key == android.view.KeyEvent.KEYCODE_DPAD_UP) {
+                if (focus != null && gridRef != null && gridRef.isTopRowFocus(focus) && avatarRef != null) {
+                    avatarRef.requestFocus();
+                    return true;
+                }
+                if (focus == avatarRef && backRef != null) {
+                    backRef.requestFocus();
+                    return true;
+                }
             }
-            if (key == android.view.KeyEvent.KEYCODE_DPAD_DOWN
-                    && focus == backRef && gridRef != null && gridRef.getChildCount() > 0) {
-                gridRef.focusFirst();
-                return true;
+            if (key == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (focus == backRef && avatarRef != null) {
+                    avatarRef.requestFocus();
+                    return true;
+                }
+                if ((focus == avatarRef || focus == backRef)
+                        && gridRef != null && gridRef.getChildCount() > 0) {
+                    gridRef.focusFirst();
+                    return true;
+                }
             }
         }
         return super.dispatchKeyEvent(event);
