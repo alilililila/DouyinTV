@@ -899,6 +899,8 @@ public final class DouyinApi {
                 }
                 author.avatar = Aweme.firstUrl(u.optJSONObject("avatar_thumb"));
                 if (author.avatar.isEmpty()) author.avatar = Aweme.firstUrl(u.optJSONObject("avatar_small"));
+                // 关注页拿到的就是已关注列表，直接沉淀到会话关注态，创作者侧栏不用再依赖资料缓存里的旧字段
+                if (!followedInSession.containsKey(author.secUid)) followedInSession.put(author.secUid, true);
                 authors.add(author);
             }
         }

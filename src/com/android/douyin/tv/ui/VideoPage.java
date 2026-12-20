@@ -1207,6 +1207,15 @@ public class VideoPage extends FrameLayout {
         box.addView(row, Ui.lp(-1, -2));
         box.addView(repliesCol, Ui.lp(-1, -2));
         commentListBox.addView(box, Ui.lp(-1, -2));
+        // 一级接口随附的回复里如果有作者回复，直接展开显示，不用再点一次
+        if (!t.replies.isEmpty()) {
+            for (int i = 0; i < t.replies.size(); i++) {
+                if (t.replies.get(i).isAuthor) {
+                    expandThread(t);
+                    break;
+                }
+            }
+        }
     }
 
     private void toggleThread(CommentThread t) {

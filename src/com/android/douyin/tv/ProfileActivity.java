@@ -199,9 +199,10 @@ public class ProfileActivity extends Activity {
                 // 两个接口分开兜：资料挂了作品页还能出来，也不至于整页报错；已有的一半直接用缓存
                 UserProfile p = known;
                 com.android.douyin.tv.net.DouyinApi.AwemePage page = knownPage;
-                if (p == null) {
+                if (p == null || !p.hasFollowStatus) {
                     try {
-                        p = App.get().api().profile(secUid);
+                        UserProfile fresh = App.get().api().profile(secUid);
+                        if (fresh != null) p = fresh;
                     } catch (Exception ignored) {
                     }
                 }

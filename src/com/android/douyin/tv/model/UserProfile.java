@@ -22,6 +22,8 @@ public class UserProfile {
     public long likes;
     /** 0 未关注，1 已关注，2 互关。 */
     public int followStatus;
+    /** 旧版本缓存的资料没有 follow_status 字段，用来触发一次补拉。 */
+    public boolean hasFollowStatus;
 
     public boolean isFollowed() {
         return followStatus == 1 || followStatus == 2;
@@ -62,6 +64,7 @@ public class UserProfile {
         p.awemes = user.optLong("aweme_count");
         p.likes = user.optLong("total_favorited");
         p.followStatus = user.optInt("follow_status", 0);
+        p.hasFollowStatus = user.has("follow_status");
         return p;
     }
 
