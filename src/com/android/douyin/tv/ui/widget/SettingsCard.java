@@ -115,7 +115,7 @@ public final class SettingsCard {
         final String[] qLabels = QUALITY_LABELS.clone();
         if (curQ != null && !curQ.isEmpty()) qLabels[0] = QUALITY_LABELS[0] + "（" + curQ + "）";
         addSettingRow(parent, rows, "quality", "默认清晰度", () -> qualityLabel(host), row ->
-                TvDialog.choose(act, "默认清晰度", "视频源支持的清晰度会自动回退",
+                TvDialog.choose(act, "默认清晰度", "不支持的清晰度会自动回退",
                         qLabels, qualityIndex(), row, idx -> {
                             App.get().store().setQuality(QUALITY_VALUES[idx]);
                             host.applyQualitySetting();
@@ -204,15 +204,6 @@ public final class SettingsCard {
                         refreshSettingsValue(row, () -> App.get().store().danmakuOn() ? "开启" : "关闭");
                     });
                 });
-        addSettingRow(parent, rows, "dm_emoji", "弹幕表情",
-                () -> App.get().store().danmakuEmoji() ? "开启" : "关闭", row -> {
-                    boolean on = App.get().store().danmakuEmoji();
-                    TvDialog.choose(act, "弹幕表情", null, new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
-                        App.get().store().setDanmakuEmoji(idx == 0);
-                        host.refreshDanmakuSettings();
-                        refreshSettingsValue(row, () -> App.get().store().danmakuEmoji() ? "开启" : "关闭");
-                    });
-                });
         addSettingRow(parent, rows, "dm_speed", "弹幕速度",
                 () -> DanmakuView.SPEED_LABELS[DanmakuView.speedIndex()], row ->
                 TvDialog.choose(act, "弹幕速度", null, DanmakuView.SPEED_LABELS,
@@ -237,6 +228,15 @@ public final class SettingsCard {
                             host.refreshDanmakuSettings();
                             refreshSettingsValue(row, () -> DanmakuView.ALPHAS[DanmakuView.alphaIndex()] + "%");
                         }));
+        addSettingRow(parent, rows, "dm_emoji", "弹幕表情",
+                () -> App.get().store().danmakuEmoji() ? "开启" : "关闭", row -> {
+                    boolean on = App.get().store().danmakuEmoji();
+                    TvDialog.choose(act, "弹幕表情", null, new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
+                        App.get().store().setDanmakuEmoji(idx == 0);
+                        host.refreshDanmakuSettings();
+                        refreshSettingsValue(row, () -> App.get().store().danmakuEmoji() ? "开启" : "关闭");
+                    });
+                });
 
         addSectionTitle(parent, "外观与缓存");
         addSettingRow(parent, rows, "text_scale", "字号大小",

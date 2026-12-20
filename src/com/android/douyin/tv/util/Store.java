@@ -409,9 +409,9 @@ public final class Store {
         prefs.edit().putBoolean("dm_on", value).putBoolean("dm_seeded", true).apply();
     }
 
-    /** 弹幕里的 [表情] 是否转成 Emoji 显示，默认开启；关闭时沿用旧版直接过滤。 */
+    /** 弹幕里的 [表情] 是否转成 Emoji 显示，默认关闭；关闭时沿用旧版直接过滤。 */
     public boolean danmakuEmoji() {
-        return prefs.getBoolean("dm_emoji", true);
+        return prefs.getBoolean("dm_emoji", false);
     }
 
     public void setDanmakuEmoji(boolean value) {

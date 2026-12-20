@@ -46,7 +46,7 @@ public class DanmakuView extends View {
     private int cachedWidth;
     /** 临时倍速（长按/按下 2×）时弹幕跟着加速，1 = 正常。 */
     private float speedBoost = 1f;
-    private boolean emojiOn = true;
+    private boolean emojiOn;
 
     public DanmakuView(Context c) {
         this(c, null);
@@ -132,8 +132,8 @@ public class DanmakuView extends View {
     }
 
     /**
-     * 去掉 [表情] 和换行、合并空白。原来是三次 replaceAll，每条弹幕都要现编正则，
-     * 一条一条来的时候是纯浪费，这里手写一遍扫完。
+     * 清理 [表情] 和换行、合并空白；开启弹幕表情时把已收录的 [表情] 转成 Emoji。
+     * 原来是三次 replaceAll，每条弹幕都要现编正则，一条一条来的时候是纯浪费，这里手写一遍扫完。
      */
     private String clean(String s) {
         int n = s.length();
@@ -144,9 +144,11 @@ public class DanmakuView extends View {
             if (ch == '[') {
                 int end = s.indexOf(']', i + 1);
                 int len = end - i - 1;
-                if (end > 0 && len >= 1 && len <= 6) {   // [表情]：1~6 个字符
-                    String emoji = DouyinEmoji.get(s.substring(i + 1, end));
-                    if (emoji != null && emojiOn) sb.append(emoji);
+                if (end > 0 && len >= 1 && len <= 8) {   // [表情]：1~8 个字符
+                    if (emojiOn) {
+                        String emoji = DouyinEmoji.get(s.substring(i + 1, end));
+                        if (emoji != null) sb.append(emoji);
+                    }
                     i = end;
                     continue;
                 }
