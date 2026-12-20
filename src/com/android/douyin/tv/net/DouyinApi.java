@@ -749,10 +749,70 @@ public final class DouyinApi {
         return liveList("/webcast/web/feed/follow/", count, false);
     }
 
-    /** 关注页专用：每次都从第一页拉，不影响直播 tab 的翻页 offset。 */
-    public List<LiveRoom> followingLive(int count) throws IOException {
-        liveFollowOffset = 0;
-        return liveList("/webcast/web/feed/follow/", count, false);
+    public static final class FollowingLivePage {
+        public final List<LiveRoom> rooms;
+        public final int nextOffset;
+        public final boolean hasMore;
+
+        private FollowingLivePage(List<LiveRoom> rooms, int nextOffset, boolean hasMore) {
+            this.rooms = rooms;
+            this.nextOffset = nextOffset;
+            this.hasMore = hasMore;
+        }
+    }
+
+    /** 关注页「正在直播」：走登录态 web 接口，支持分页。 */
+    public FollowingLivePage followingLivePage(int offset) throws IOException {
+        if (!loggedIn()) throw new IOException("请先扫码登录");
+        Map<String, String> p = base();
+        p.put("scene", "aweme_pc_follow_top");
+        p.put("version_code", "170400");
+        p.put("version_name", "17.4.0");
+        p.put("update_version_code", "170400");
+        p.put("pc_libra_divert", "Windows");
+        p.put("verifyFp", cookies.get("s_v_web_id"));
+        p.put("fp", cookies.get("s_v_web_id"));
+        p.put("msToken", cookies.get("msToken"));
+        p.put("count", "20");
+        p.put("offset", String.valueOf(offset));
+        Http.Resp response = getJson(HOST, "/webcast/web/feed/follow/", p, HOST + "/?recommend=1", true);
+        JSONObject o = json(response);
+        if (response.status != 200 || o == null || o.optInt("status_code", -1) != 0) {
+            int code = o == null ? -1 : o.optInt("status_code", -1);
+            throw new IOException(code == 20003 ? "抖音要求登录后查看关注直播" : "关注直播加载失败");
+        }
+        JSONObject pageObj = o.optJSONObject("data");
+        JSONArray data = pageObj == null ? o.optJSONArray("data") : pageObj.optJSONArray("data");
+        int received = data == null ? 0 : data.length();
+        List<LiveRoom> rooms = LiveRoom.list(data, true);
+        int next = pageObj == null ? offset : pageObj.optInt("offset", offset);
+        if (next <= offset) next = offset + received;
+        JSONObject extra = o.optJSONObject("extra");
+        JSONObject page = (pageObj == null || !pageObj.has("has_more")) && extra != null && extra.has("has_more")
+                ? extra : (pageObj == null ? o : pageObj);
+        boolean more = page.has("has_more")
+                ? page.optBoolean("has_more") || page.optInt("has_more") == 1 : received >= 20;
+        return new FollowingLivePage(rooms, next, more && received > 0);
+    }
+
+    /** 关注直播条目缺少流地址时，按 web_rid 进入直播间详情补全。 */
+    public LiveRoom liveRoom(String webRid) throws IOException {
+        if (webRid == null || !webRid.matches("[0-9]{1,22}")) throw new IOException("直播间号格式有误");
+        Map<String, String> p = liveParams();
+        p.put("web_rid", webRid);
+        p.put("is_need_double_stream", "false");
+        JSONObject o = json(getJson(LIVE_HOST, "/webcast/room/web/enter/", p, LIVE_HOST + "/" + webRid, false));
+        if (o == null || o.optInt("status_code", 0) != 0) throw new IOException("直播间加载失败");
+        JSONObject data = o.optJSONObject("data");
+        JSONArray list = data == null ? null : data.optJSONArray("data");
+        JSONObject payload = list == null ? null : list.optJSONObject(0);
+        if (payload == null || payload.optInt("status", 2) != 2) return null;
+        LiveRoom room = LiveRoom.from(payload);
+        if (room == null || room.id.isEmpty() || !room.playable()) return null;
+        room.webRid = webRid;
+        JSONObject owner = data.optJSONObject("user");
+        if (owner != null && room.nick.isEmpty()) room.nick = owner.optString("nickname", "");
+        return room;
     }
 
     public static final class FollowingPage {
@@ -821,7 +881,7 @@ public final class DouyinApi {
         liveFollowOffset = 0;
     }
 
-    private List<LiveRoom> liveList(String path, int count, boolean recommend) throws IOException {
+    private Map<String, String> liveParams() {
         Map<String, String> p = new LinkedHashMap<>();
         p.put("aid", "6383");
         p.put("app_name", "douyin_web");
@@ -837,9 +897,14 @@ public final class DouyinApi {
         p.put("browser_name", "Chrome");
         p.put("browser_version", "131.0.0.0");
         p.put("webcast_sdk_version", "1.0.14");
+        p.put("msToken", cookies.get("msToken"));
+        return p;
+    }
+
+    private List<LiveRoom> liveList(String path, int count, boolean recommend) throws IOException {
+        Map<String, String> p = liveParams();
         p.put("count", String.valueOf(count));
         p.put("offset", String.valueOf(recommend ? liveFeedOffset : liveFollowOffset));
-        p.put("msToken", cookies.get("msToken"));
         Http.Resp r = getJson(LIVE_HOST, path, p, LIVE_HOST + "/", false);
         JSONObject o = json(r);
         if (o == null) return new ArrayList<>();

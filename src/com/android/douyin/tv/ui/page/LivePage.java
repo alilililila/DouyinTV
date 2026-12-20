@@ -119,7 +119,24 @@ public class LivePage extends ShellPage implements LiveFeedView.Host {
         }
     }
 
-    private void showRoom(LiveRoom room) {
+    private void showRoom(final LiveRoom room) {
+        if (room != null && !room.playable()
+                && room.webRid != null && room.webRid.matches("[0-9]{1,22}")) {
+            loading = false;
+            loadingMore = false;
+            handler.removeCallbacks(delayedLoadingBar);
+            loadingLayer.setVisibility(View.VISIBLE);
+            loadingBar.setVisibility(View.VISIBLE);
+            Async.run(() -> App.get().api().liveRoom(room.webRid), (resolved, err) -> {
+                if (!active) return;
+                displayRoom(resolved != null ? resolved : room);
+            });
+            return;
+        }
+        displayRoom(room);
+    }
+
+    private void displayRoom(LiveRoom room) {
         loading = false;
         loadingMore = false;
         loaded = true;

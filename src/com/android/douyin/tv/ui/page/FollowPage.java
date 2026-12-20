@@ -45,7 +45,7 @@ public class FollowPage extends ShellPage {
     private final FocusScrollView scroll;
     private final LinearLayout col;
     private final List<LiveRoom> liveRooms = new ArrayList<>();
-    private final Map<String, LiveRoom> liveBySecUid = new HashMap<>();
+    private final Map<String, LiveRoom> liveByAuthor = new HashMap<>();
     private final List<Friend> authors = new ArrayList<>();
     private final List<Aweme> videos = new ArrayList<>();
     private final Set<String> seenVideoIds = new HashSet<>();
@@ -237,7 +237,15 @@ public class FollowPage extends ShellPage {
             List<LiveRoom> lives = new ArrayList<>();
             List<Friend> people = new ArrayList<>();
             List<Aweme> posts = new ArrayList<>();
-            try { lives.addAll(api.followingLive(20)); } catch (Exception ignored) {}
+            try {
+                int offset = 0;
+                for (int i = 0; i < 4; i++) {
+                    DouyinApi.FollowingLivePage page = api.followingLivePage(offset);
+                    lives.addAll(page.rooms);
+                    if (!page.hasMore || page.nextOffset <= offset) break;
+                    offset = page.nextOffset;
+                }
+            } catch (Exception ignored) {}
             try {
                 DouyinApi.FollowingPage p = api.followingPage(0L);
                 if (p != null) people.addAll(p.authors);
@@ -269,13 +277,14 @@ public class FollowPage extends ShellPage {
     private void renderLive(List<LiveRoom> list) {
         Context c = getContext();
         liveRooms.clear();
-        liveBySecUid.clear();
+        liveByAuthor.clear();
         liveRow.removeAllViews();
         if (list != null) {
             for (LiveRoom r : list) {
                 if (r == null || r.id == null || r.id.isEmpty()) continue;
                 liveRooms.add(r);
-                if (r.ownerSecUid != null && !r.ownerSecUid.isEmpty()) liveBySecUid.put(r.ownerSecUid, r);
+                if (r.ownerSecUid != null && !r.ownerSecUid.isEmpty()) liveByAuthor.put(r.ownerSecUid, r);
+                if (r.ownerId != null && !r.ownerId.isEmpty()) liveByAuthor.put("id:" + r.ownerId, r);
             }
         }
         liveScroll.setVisibility(liveRooms.isEmpty() ? GONE : VISIBLE);
@@ -338,7 +347,9 @@ public class FollowPage extends ShellPage {
 
     private LiveRoom findLive(Friend f) {
         if (f == null) return null;
-        return f.secUid != null && !f.secUid.isEmpty() ? liveBySecUid.get(f.secUid) : null;
+        LiveRoom r = f.secUid != null && !f.secUid.isEmpty() ? liveByAuthor.get(f.secUid) : null;
+        if (r == null && f.id != null && !f.id.isEmpty()) r = liveByAuthor.get("id:" + f.id);
+        return r;
     }
 
     private void renderAuthors(List<Friend> list) {
