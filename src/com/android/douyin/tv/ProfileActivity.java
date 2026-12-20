@@ -339,12 +339,7 @@ public class ProfileActivity extends Activity {
         } else {
             List<CardGrid.Card> cards = new ArrayList<>();
             for (int i = 0; i < posts.size(); i++) {
-                Aweme a = posts.get(i);
-                CardGrid.Card card = new CardGrid.Card(a.id, a.poster(), a.desc);
-                card.badge = a.diggCount > 0 ? Ui.count(a.diggCount) : "";
-                card.subtitle = "";
-                card.payload = i;
-                cards.add(card);
+                cards.add(CardGrid.videoCard(posts.get(i), i, false));
             }
             grid.setData(cards);
             grid.setOnPick(card -> playInline((Integer) card.payload, card.view));
@@ -447,11 +442,7 @@ public class ProfileActivity extends Activity {
             int idx = posts.size();
             posts.add(a);
             added.add(a);
-            CardGrid.Card card = new CardGrid.Card(a.id, a.poster(), a.desc);
-            card.badge = a.diggCount > 0 ? Ui.count(a.diggCount) : "";
-            card.subtitle = "";
-            card.payload = idx;
-            cards.add(card);
+            cards.add(CardGrid.videoCard(a, idx, false));
         }
         if (!cards.isEmpty() && grid != null) {
             grid.append(cards);

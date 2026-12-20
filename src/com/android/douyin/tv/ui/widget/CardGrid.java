@@ -5,6 +5,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.widget.LinearLayout;
 
+import com.android.douyin.tv.model.Aweme;
 import com.android.douyin.tv.ui.Ui;
 
 import java.util.ArrayList;
@@ -37,6 +38,16 @@ public class CardGrid extends LinearLayout {
             this.title = title;
             this.badge = badge;
         }
+    }
+
+    /** 视频卡片统一构造：封面、点赞角标、作者副标题，关注/我的/搜索/作者页共用。 */
+    public static Card videoCard(Aweme a, int index, boolean showAuthor) {
+        String badge = a.diggCount > 0 ? Ui.count(a.diggCount) : "";
+        Card card = new Card(a.id, a.poster(), a.desc == null ? "" : a.desc, badge);
+        card.subtitle = showAuthor && a.authorName != null && !a.authorName.isEmpty()
+                ? "@" + a.authorName : "";
+        card.payload = index;
+        return card;
     }
 
     public interface OnPick { void onPick(Card card); }

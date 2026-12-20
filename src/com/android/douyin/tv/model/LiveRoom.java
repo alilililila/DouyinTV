@@ -147,8 +147,8 @@ public class LiveRoom {
     public String[] urlList(String qualityKey) {
         List<String> flvs = new ArrayList<>();
         List<String> hlss = new ArrayList<>();
-        String qHls = qualityKey != null && !"auto".equals(qualityKey) ? hlsMap.get(qualityKey) : null;
-        String qFlv = qualityKey != null && !"auto".equals(qualityKey) ? flvMap.get(qualityKey) : null;
+        String qHls = qualityUrl(hlsMap, qualityKey);
+        String qFlv = qualityUrl(flvMap, qualityKey);
         addUnique(flvs, qFlv);
         addUnique(flvs, flvMap.get("HD1"));
         addUnique(flvs, flvUrl);
@@ -167,6 +167,18 @@ public class LiveRoom {
             if (out.size() < 4 && i < hlss.size()) addUnique(out, hlss.get(i));
         }
         return out.toArray(new String[0]);
+    }
+
+    private static String qualityUrl(Map<String, String> map, String key) {
+        if (key == null || "auto".equals(key)) return null;
+        String v = map.get(key);
+        if (v == null) {
+            if ("FULL_HD1".equals(key)) v = map.get("uhd");
+            if (v == null && ("FULL_HD1".equals(key) || "HD1".equals(key))) v = map.get("hd");
+            if (v == null && "SD1".equals(key)) v = map.get("sd");
+            if (v == null && "SD2".equals(key)) v = map.get("ld");
+        }
+        return v != null && v.startsWith("http") ? v : null;
     }
 
     private static void addUnique(List<String> out, String u) {

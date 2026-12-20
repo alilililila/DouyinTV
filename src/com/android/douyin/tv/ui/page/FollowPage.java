@@ -471,11 +471,7 @@ public class FollowPage extends ShellPage {
     }
 
     private CardGrid.Card videoCard(Aweme a, int index) {
-        String badge = a.diggCount > 0 ? Ui.count(a.diggCount) : "";
-        CardGrid.Card card = new CardGrid.Card(a.id, a.poster(), a.desc == null ? "" : a.desc, badge);
-        card.subtitle = a.authorName == null || a.authorName.isEmpty() ? "" : ("@" + a.authorName);
-        card.payload = index;
-        return card;
+        return CardGrid.videoCard(a, index, true);
     }
 
     /** 关注页视频卡片滑到底继续加载，按已见 id 去重。 */

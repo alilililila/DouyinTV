@@ -425,13 +425,7 @@ public class SearchPage extends ShellPage {
     private List<CardGrid.Card> toCards(List<Aweme> list, int from) {
         List<CardGrid.Card> out = new ArrayList<>();
         for (int i = from; i < list.size(); i++) {
-            Aweme a = list.get(i);
-            String badge = a.diggCount > 0 ? Ui.count(a.diggCount) : "";
-            CardGrid.Card card = new CardGrid.Card(a.id, a.poster(), a.desc, badge);
-            card.topBadge = "";
-            card.subtitle = (a.authorName != null && !a.authorName.isEmpty()) ? ("@" + a.authorName) : "";
-            card.payload = i;
-            out.add(card);
+            out.add(CardGrid.videoCard(list.get(i), i, true));
         }
         return out;
     }

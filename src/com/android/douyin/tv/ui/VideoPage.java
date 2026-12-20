@@ -2949,7 +2949,7 @@ public class VideoPage extends FrameLayout {
                 com.google.android.exoplayer2.Format f = player.getVideoFormat();
                 if (f != null && f.width > 0 && f.height > 0) {
                     int side = Math.min(f.width, f.height);
-                    return side >= 2000 ? "4K" : side >= 1000 ? "1080P"
+                    return side >= 2000 ? "4K" : side >= 1400 ? "2K" : side >= 1000 ? "1080P"
                             : side >= 700 ? "720P" : side >= 500 ? "540P" : side + "P";
                 }
             }
