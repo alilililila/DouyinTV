@@ -204,6 +204,15 @@ public final class SettingsCard {
                         refreshSettingsValue(row, () -> App.get().store().danmakuOn() ? "开启" : "关闭");
                     });
                 });
+        addSettingRow(parent, rows, "dm_emoji", "弹幕表情",
+                () -> App.get().store().danmakuEmoji() ? "开启" : "关闭", row -> {
+                    boolean on = App.get().store().danmakuEmoji();
+                    TvDialog.choose(act, "弹幕表情", null, new String[]{"开启", "关闭"}, on ? 0 : 1, row, idx -> {
+                        App.get().store().setDanmakuEmoji(idx == 0);
+                        host.refreshDanmakuSettings();
+                        refreshSettingsValue(row, () -> App.get().store().danmakuEmoji() ? "开启" : "关闭");
+                    });
+                });
         addSettingRow(parent, rows, "dm_speed", "弹幕速度",
                 () -> DanmakuView.SPEED_LABELS[DanmakuView.speedIndex()], row ->
                 TvDialog.choose(act, "弹幕速度", null, DanmakuView.SPEED_LABELS,

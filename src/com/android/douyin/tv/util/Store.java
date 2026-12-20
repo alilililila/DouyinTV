@@ -409,6 +409,15 @@ public final class Store {
         prefs.edit().putBoolean("dm_on", value).putBoolean("dm_seeded", true).apply();
     }
 
+    /** 弹幕里的 [表情] 是否转成 Emoji 显示，默认开启；关闭时沿用旧版直接过滤。 */
+    public boolean danmakuEmoji() {
+        return prefs.getBoolean("dm_emoji", true);
+    }
+
+    public void setDanmakuEmoji(boolean value) {
+        prefs.edit().putBoolean("dm_emoji", value).apply();
+    }
+
     /** 播放流（推荐/关注）里是否放图文作品，默认关闭：图文不占解码器，但会改变流的长度构成。 */
     public boolean imagesInFeed() {
         return prefs.getBoolean("img_feed", false);
