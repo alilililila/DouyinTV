@@ -197,7 +197,6 @@ public class ProfileHeader extends LinearLayout {
         addTag(c, ip, "IP：");
         addTag(c, gender, "");
         if (tagEnd != null) {
-            tagRow.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
             tagRow.addView(tagEnd, Ui.margin(-2, -2, 0, 0, 0, 0));
         }
         tagRow.setVisibility(tagRow.getChildCount() == 0 ? GONE : VISIBLE);
