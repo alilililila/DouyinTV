@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.android.douyin.tv"
     android:versionCode="1177"
-    android:versionName="26.12.19">
+    android:versionName="26.12.20">
 
     <uses-sdk android:targetSdkVersion="28" />
 

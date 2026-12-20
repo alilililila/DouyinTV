@@ -66,9 +66,13 @@ public final class UpdateManager {
             runChange(onChange);
             if (!alive(host)) return;
             if (newer) {
-                TvDialog.confirm(host, "发现新版本 " + res.tag,
-                        "当前版本 " + current + "，是否打开 GitHub 发布页下载？",
-                        "去下载", () -> openUrl(host, res.url));
+                if (manual) {
+                    TvDialog.confirm(host, "发现新版本 " + res.tag,
+                            "当前版本 " + current + "，是否打开 GitHub 发布页下载？",
+                            "去下载", () -> openUrl(host, res.url));
+                } else {
+                    toast(host, "发现新版本 " + res.tag + "，点“检查更新”可前往下载");
+                }
             } else if (manual) {
                 toast(host, "已是最新版本（" + res.tag + "）");
             }
