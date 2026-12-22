@@ -490,9 +490,26 @@ public final class Ui {
         NoticeText(Context c) { super(c); }
     }
 
+    /** 当前打开的卡片弹窗内容层：弹窗是独立窗口，提示挂到它上面才不会被弹窗挡住。 */
+    private static java.lang.ref.WeakReference<android.widget.FrameLayout> noticeOverlay;
+
+    public static void setNoticeOverlay(android.widget.FrameLayout host) {
+        noticeOverlay = host == null ? null : new java.lang.ref.WeakReference<>(host);
+    }
+
+    public static void clearNoticeOverlay(android.widget.FrameLayout host) {
+        if (noticeOverlay != null && noticeOverlay.get() == host) noticeOverlay = null;
+    }
+
+    private static android.widget.FrameLayout noticeHost(android.widget.FrameLayout fallback) {
+        android.widget.FrameLayout overlay = noticeOverlay == null ? null : noticeOverlay.get();
+        return overlay != null && overlay.getWindowToken() != null ? overlay : fallback;
+    }
+
     /** 顶部轻提示：深色半透明胶囊，顶部居中滑入，2.2 秒后自动滑出，同容器内复用单实例不堆叠。 */
-    public static void notice(final android.widget.FrameLayout host, String message) {
-        if (host == null || message == null || message.isEmpty()) return;
+    public static void notice(final android.widget.FrameLayout origin, String message) {
+        if (origin == null || message == null || message.isEmpty()) return;
+        final android.widget.FrameLayout host = noticeHost(origin);
         final Context c = host.getContext();
         NoticeText view = null;
         for (int i = 0; i < host.getChildCount(); i++) {

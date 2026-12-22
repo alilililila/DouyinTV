@@ -463,11 +463,17 @@ public final class Store {
     }
 
     public int danmakuSize() {
-        return prefs.getInt("dm_size", 1);
+        if (!prefs.getBoolean("dm_size_v2", false)) {
+            // 字号档位新增「最小」「最大」，旧版 0/1/2（小/中/大）整体后移一位，保持原选择不变。
+            int old = Math.max(0, Math.min(2, prefs.getInt("dm_size", 1)));
+            prefs.edit().putInt("dm_size", old + 1).putBoolean("dm_size_v2", true).apply();
+            return old + 1;
+        }
+        return prefs.getInt("dm_size", 2);
     }
 
     public void setDanmakuSize(int value) {
-        prefs.edit().putInt("dm_size", value).apply();
+        prefs.edit().putInt("dm_size", value).putBoolean("dm_size_v2", true).apply();
     }
 
     public int danmakuAlpha() {

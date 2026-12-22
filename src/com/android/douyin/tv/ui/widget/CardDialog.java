@@ -67,7 +67,12 @@ final class CardDialog {
             }
             return false;
         });
-        if (onDismiss != null) dialog.setOnDismissListener(d -> onDismiss.run());
+        final FrameLayout noticeLayer = (FrameLayout) dialog.findViewById(android.R.id.content);
+        if (noticeLayer != null) Ui.setNoticeOverlay(noticeLayer);
+        dialog.setOnDismissListener(d -> {
+            Ui.clearNoticeOverlay(noticeLayer);
+            if (onDismiss != null) onDismiss.run();
+        });
         return dialog;
     }
 }

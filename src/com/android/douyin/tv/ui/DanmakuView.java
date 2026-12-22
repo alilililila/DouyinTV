@@ -20,8 +20,8 @@ import java.util.List;
 public class DanmakuView extends View {
     public static final float[] SPEEDS = {0.7f, 1f, 1.4f};
     public static final String[] SPEED_LABELS = {"慢", "标准", "快"};
-    public static final int[] SIZES = {17, 21, 26};
-    public static final String[] SIZE_LABELS = {"小", "中", "大"};
+    public static final int[] SIZES = {13, 17, 21, 26, 32};
+    public static final String[] SIZE_LABELS = {"最小", "小", "中", "大", "最大"};
     public static final int[] ALPHAS = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100};
     public static final String[] ALPHA_LABELS = {"10%", "20%", "30%", "40%", "50%",
             "60%", "70%", "80%", "90%", "100%"};
