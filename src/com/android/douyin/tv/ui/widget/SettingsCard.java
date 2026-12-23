@@ -3,13 +3,9 @@ package com.android.douyin.tv.ui.widget;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
-import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
-import android.view.Window;
-import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -151,8 +147,6 @@ public final class SettingsCard {
                             refreshSettingsValue(row,
                                     () -> VideoPage.seekModeLabel(App.get().store().seekMode()));
                         }));
-        addSettingRow(parent, rows, "gesture_guide", "手势学习", () -> "查看",
-                row -> showGestureGuide(act, row));
         addSettingRow(parent, rows, "filter_portrait", "过滤竖屏",
                 () -> App.get().store().filterPortrait() ? "开启" : "关闭", row -> {
                     boolean on = App.get().store().filterPortrait();
@@ -293,50 +287,6 @@ public final class SettingsCard {
                 () -> UpdateManager.versionLabel(c), row -> UpdateManager.openGithub(act));
         addSettingRow(parent, rows, "more_apps", "更多软件",
                 () -> "GitHub", row -> UpdateManager.openMoreApps(act));
-    }
-
-    /** 手势说明弹窗：列出点播/直播页的触摸操作，不改变任何播放状态。 */
-    private static void showGestureGuide(final Activity act, final View returnFocus) {
-        final Dialog d = new Dialog(act);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout panel = Ui.column(act);
-        Ui.padding(panel, 26, 22, 26, 20);
-        panel.setBackground(Ui.roundStroke(act, Ui.SURFACE, 16, Ui.SEPARATOR, 1));
-        panel.addView(Ui.text(act, "手势学习", 22, Ui.TEXT, true), Ui.lp(-1, -2));
-        TextView body = Ui.text(act,
-                "单击：暂停 / 继续\n"
-                        + "双击：点赞\n"
-                        + "长按：2× 倍速播放\n"
-                        + "左右滑：拖动进度（图文左右翻图）\n"
-                        + "上下滑：切换上一个 / 下一个视频\n"
-                        + "双指张开：放大画面并隐藏菜单\n"
-                        + "直播页：上下滑切换直播，左右滑切换栏目",
-                15, Ui.TEXT_2, false);
-        body.setLineSpacing(Ui.dp(act, 6), 1f);
-        panel.addView(body, Ui.margin(-1, -2, 0, Ui.dp(act, 14), 0, 0));
-        LinearLayout actions = Ui.row(act);
-        actions.setGravity(Gravity.RIGHT);
-        TextView ok = Ui.action(act, "知道了", -1, false);
-        ok.setOnClickListener(v -> d.dismiss());
-        actions.addView(ok, Ui.lp(-2, Ui.dp(act, 44)));
-        panel.addView(actions, Ui.margin(-1, -2, 0, Ui.dp(act, 18), 0, 0));
-        d.setContentView(panel);
-        Ui.popIn(panel);
-        d.setCanceledOnTouchOutside(true);
-        Ui.closeOnBack(d);
-        d.setOnDismissListener(dd -> {
-            if (returnFocus != null) returnFocus.post(returnFocus::requestFocus);
-        });
-        d.show();
-        Window w = d.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setLayout(Math.min(Ui.dp(act, 560),
-                    act.getResources().getDisplayMetrics().widthPixels - Ui.dp(act, 40)), -2);
-            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            w.setDimAmount(.55f);
-        }
-        ok.requestFocus();
     }
 
     private static void addSectionTitle(LinearLayout parent, String title) {

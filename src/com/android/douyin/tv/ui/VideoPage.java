@@ -1914,10 +1914,8 @@ public class VideoPage extends FrameLayout {
         urlIndex = 0;
         errorBox.setVisibility(GONE);
         handler.removeCallbacks(hideChromeTask);
-        boolean wasImmersive = touchImmersive;
-        applyChromeVisibilityNow(Ui.hasTouch(getContext()), false);
-        // 双指放大隐藏菜单后切到下一个视频，菜单和顶部栏一起恢复
-        if (wasImmersive && actions != null) actions.onChromeVisibilityChanged(true);
+        // 双指放大后的沉浸态跨视频保持：切下一条也继续只剩画面，单击时才恢复菜单
+        applyChromeVisibilityNow(Ui.hasTouch(getContext()) && !touchImmersive, false);
         hideLoadingSpinner();
         fitMedia(videoW, videoH);
         desc.setText(a == null || a.desc == null ? "" : a.desc.trim());
