@@ -1,55 +1,53 @@
 package com.android.douyin.tv.compat;
 
+import android.os.Build;
 import android.view.View;
 import android.view.Window;
-import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.content.res.ColorStateList;
+
+import java.lang.reflect.Method;
 
 /**
- * API 19 兼容层：所有 API 21+ 才有的 UI 接口统一走反射，
- * 保证 dex 里不出现 4.4 不存在的类/方法引用（Dalvik 校验阶段会直接崩）。
+ * UI 小工具：本分支最低 Android 6.0（API 23），21+ 的接口直接调用；
+ * 焦点高亮开关是 API 26 才有的，编译按 23 走，只给这一个方法留反射（查一次、存起来）。
+ * 空值一律放过，调用点不必自己判空。
  */
 public final class Compat {
+    private static final Method FOCUS_HIGHLIGHT = focusHighlightMethod();
+
     private Compat() {}
 
-    public static void noFocusHighlight(View v) {
-        if (v == null) return;
+    private static Method focusHighlightMethod() {
+        if (Build.VERSION.SDK_INT < 26) return null;
         try {
-            View.class.getMethod("setDefaultFocusHighlightEnabled", boolean.class).invoke(v, Boolean.FALSE);
+            return View.class.getMethod("setDefaultFocusHighlightEnabled", boolean.class);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public static void noFocusHighlight(View v) {
+        if (v == null || FOCUS_HIGHLIGHT == null) return;
+        try {
+            FOCUS_HIGHLIGHT.invoke(v, Boolean.FALSE);
         } catch (Throwable ignored) { }
     }
 
     public static void translationZ(View v, float z) {
-        if (v == null) return;
-        try {
-            View.class.getMethod("setTranslationZ", float.class).invoke(v, Float.valueOf(z));
-        } catch (Throwable ignored) { }
+        if (v != null) v.setTranslationZ(z);
     }
 
     public static void elevation(View v, float e) {
-        if (v == null) return;
-        try {
-            View.class.getMethod("setElevation", float.class).invoke(v, Float.valueOf(e));
-        } catch (Throwable ignored) { }
+        if (v != null) v.setElevation(e);
     }
 
     public static void fontFeature(TextView tv, String feature) {
-        if (tv == null) return;
-        try {
-            TextView.class.getMethod("setFontFeatureSettings", String.class).invoke(tv, feature);
-        } catch (Throwable ignored) { }
+        if (tv != null) tv.setFontFeatureSettings(feature);
     }
 
     public static void transparentBars(Window w) {
         if (w == null) return;
-        try {
-            Window.class.getMethod("setStatusBarColor", int.class)
-                    .invoke(w, Integer.valueOf(0x00000000));
-        } catch (Throwable ignored) { }
-        try {
-            Window.class.getMethod("setNavigationBarColor", int.class)
-                    .invoke(w, Integer.valueOf(0x00000000));
-        } catch (Throwable ignored) { }
+        w.setStatusBarColor(0x00000000);
+        w.setNavigationBarColor(0x00000000);
     }
 }

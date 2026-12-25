@@ -1,5 +1,7 @@
 #!/bin/sh
 # Standalone APK build: aapt2 + javac + d8 + zipalign + apksigner (no Gradle)
+# 本分支只出 Android 6.0（API 23）包：上游 Media3 播放内核 + min-api 23；
+# Android 4.4 老盒子请用 api19 分支。
 set -e
 # 2 vCPU / 3.6 GiB 机器：固定小堆 + 串行 GC，限制构建进程内存。
 # 虚拟地址空间给 3 GiB：D8 要映射整套 Media3 classpath，2 GiB 会在 dex 阶段 malloc 失败。
@@ -30,40 +32,34 @@ case "$OS" in
 esac
 BT="$SDK/build-tools/35.0.0"
 PLATFORM="$SDK/platforms/android-35/android.jar"
-# javac/D8 用的平台 jar：按 min-api 走，编译期就能挡住低版本不存在的 API（4.4 构建传 android-19）
+# javac/D8 的平台 jar 用 android-23：编译期就能挡住 6.0 上不存在的 API。
 JAVAC_PLATFORM="${JAVAC_PLATFORM:-$SDK/platforms/android-23/android.jar}"
-# 老设备构建：用 JDK8 的 javac + -bootclasspath，这样 java.* 也按 API19 校验
-# （JDK17 会把 java.util.concurrent 的协变返回类型编成设备上没有的签名，运行期 NoSuchMethodError）
+# javac 用 JDK8：JDK17 会把 java.util.concurrent 的协变返回类型编成设备上没有的签名，运行期 NoSuchMethodError。
 JAVAC_BIN="${JAVAC_BIN:-$JDK/javac$EXE}"
-BOOTARG=""
-if [ -n "${JAVAC_BOOT:-}" ]; then BOOTARG="-bootclasspath $(wpath "$JAVAC_BOOT")"; fi
 OUT="$ROOT/build"
-VERSION_CODE="${DOUYIN_VERSION_CODE:-2301}"
-VERSION_NAME="${DOUYIN_VERSION_NAME:-26.12.25}"
-# 本仓库是 api23 主线（Android 6.0 起）：走上游 Media3 + min-api 23。
-# 想按 Android 4.4 构建：EXO_DIR=libs/exo2 EXO_FETCHER=FetchExo2 MIN_API=19（见 重新编译-api19.bat）。
-EXO_DIR="${EXO_DIR:-$ROOT/libs/media3}"
-EXO_FETCHER="${EXO_FETCHER:-FetchMedia3}"
-MIN_API="${MIN_API:-23}"
+VERSION_CODE="${DOUYIN_VERSION_CODE:-2302}"
+VERSION_NAME="${DOUYIN_VERSION_NAME:-26.12.26}"
+DEPS="$ROOT/libs/media3"
+MIN_API=23
 
 # Windows 上偶尔有进程（杀毒/索引）临时占着 build 目录句柄导致删不掉，
 # 只要目录已经是空的就继续，避免整次构建被打断。
 rm -rf "$OUT" 2>/dev/null || { [ -z "$(ls -A "$OUT" 2>/dev/null)" ] || exit 1; }
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 
-if [ ! -d "$EXO_DIR/jars" ] || [ -z "$(ls -A "$EXO_DIR/jars" 2>/dev/null)" ]; then
-    echo "Fetching $EXO_FETCHER dependencies..."
+if [ ! -d "$DEPS/jars" ] || [ -z "$(ls -A "$DEPS/jars" 2>/dev/null)" ]; then
+    echo "Fetching Media3 dependencies..."
     mkdir -p "$OUT/tools"
-    "$JDK/javac$EXE" -encoding UTF-8 -d "$OUT/tools" "$(wpath "$ROOT/tools/$EXO_FETCHER.java")"
-    "$JDK/java$EXE" $JOPTS -cp "$(wpath "$OUT/tools")" "$EXO_FETCHER" "$(wpath "$EXO_DIR/jars")"
+    "$JDK/javac$EXE" -encoding UTF-8 -d "$OUT/tools" "$(wpath "$ROOT/tools/FetchMedia3.java")"
+    "$JDK/java$EXE" $JOPTS -cp "$(wpath "$OUT/tools")" FetchMedia3 "$(wpath "$DEPS/jars")"
 fi
 
-if [ ! -f "$EXO_DIR/deps_dex.jar" ]; then
+if [ ! -f "$DEPS/deps_dex.jar" ]; then
     echo "Pre-dexing dependencies..."
     wpath "$ROOT/libs/zxing-core-3.5.3.jar" > "$OUT/deps.txt"
-    find "$EXO_DIR/jars" -name "*.jar" | while read -r f; do wpath "$f"; done >> "$OUT/deps.txt"
+    find "$DEPS/jars" -name "*.jar" | while read -r f; do wpath "$f"; done >> "$OUT/deps.txt"
     "$JDK/java$EXE" $D8OPTS -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
-        --lib "$PLATFORM" --min-api "$MIN_API" --output "$(wpath "$EXO_DIR/deps_dex.jar")" @"$(wpath "$OUT/deps.txt")"
+        --lib "$PLATFORM" --min-api "$MIN_API" --output "$(wpath "$DEPS/deps_dex.jar")" @"$(wpath "$OUT/deps.txt")"
 fi
 
 "$BT/aapt2$EXE" compile --dir "$ROOT/res" -o "$OUT/res.zip"
@@ -81,26 +77,26 @@ fi
     --auto-add-overlay
 
 CP="$(wpath "$JAVAC_PLATFORM")$SEP$(wpath "$ROOT/libs/zxing-core-3.5.3.jar")"
-for jar in "$EXO_DIR/jars/"*.jar; do
+for jar in "$DEPS/jars/"*.jar; do
     CP="$CP$SEP$(wpath "$jar")"
 done
 
 find "$ROOT/src" "$OUT/gen" -name "*.java" | while read -r f; do wpath "$f"; done > "$OUT/sources.txt"
 "$JAVAC_BIN" -J-Xmx384m -J-XX:MaxMetaspaceSize=192m -J-XX:CompressedClassSpaceSize=96m \
     -encoding UTF-8 -source 8 -target 8 \
-    $BOOTARG -cp "$CP" \
+    -cp "$CP" \
     -d "$OUT/classes" @"$(wpath "$OUT/sources.txt")"
 
 find "$OUT/classes" -name "*.class" | while read -r f; do wpath "$f"; done > "$OUT/classes.txt"
 D8_CP="--classpath $(wpath "$ROOT/libs/zxing-core-3.5.3.jar")"
-for jar in "$EXO_DIR/jars/"*.jar; do
+for jar in "$DEPS/jars/"*.jar; do
     D8_CP="$D8_CP --classpath $(wpath "$jar")"
 done
 "$JDK/java$EXE" $D8OPTS -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
     --lib "$JAVAC_PLATFORM" $D8_CP --min-api "$MIN_API" --output "$(wpath "$OUT/app_dex.jar")" @"$(wpath "$OUT/classes.txt")"
 "$JDK/java$EXE" $D8OPTS -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
     --min-api "$MIN_API" --output "$(wpath "$OUT/dex")" \
-    "$(wpath "$OUT/app_dex.jar")" "$(wpath "$EXO_DIR/deps_dex.jar")"
+    "$(wpath "$OUT/app_dex.jar")" "$(wpath "$DEPS/deps_dex.jar")"
 
 (cd "$OUT/dex" && "$JDK/jar$EXE" uf "$OUT/unsigned.apk" classes*.dex)
 "$BT/zipalign$EXE" -p -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
@@ -123,5 +119,3 @@ cp "$APK_VERSIONED" "$OUT/DouyinTV.apk"
 "$BT/zipalign$EXE" -c -p 4 "$APK_VERSIONED"
 echo "OK: $APK_VERSIONED"
 ls -l "$APK_VERSIONED"
-
-

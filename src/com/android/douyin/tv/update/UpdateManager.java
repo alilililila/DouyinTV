@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
@@ -133,7 +132,7 @@ public final class UpdateManager {
     }
 
     private static boolean alive(Activity host) {
-        return !host.isFinishing() && (Build.VERSION.SDK_INT < 17 || !host.isDestroyed());
+        return !host.isFinishing() && !host.isDestroyed();
     }
 
     static void toast(Activity host, String s) {

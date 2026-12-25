@@ -339,16 +339,14 @@ public final class Store {
     public String quality() {
         String q = prefs.getString("quality", null);
         if (q == null) return "auto";
-        // 4.4 版把默认档写死成了 720P（带 quality_seeded 标记），这里一次性改回「最高画质」，
-        // 之后用户在设置里选过的档位不会再被覆盖。
-        if (prefs.getBoolean("quality_seeded", false)) {
-            prefs.edit().remove("quality_seeded").apply();
-            if ("720p".equals(q)) {
-                prefs.edit().putString("quality", "auto").apply();
-                return "auto";
-            }
-        }
-        return q;
+        // 4.4 版把默认档写死成了 720P（带 quality_seeded 标记），这里一次性改回「最高画质」；
+        // 用户在设置里自己选过的档位不会被覆盖。
+        if (!prefs.getBoolean("quality_seeded", false)) return q;
+        boolean was720 = "720p".equals(q);
+        SharedPreferences.Editor e = prefs.edit().remove("quality_seeded");
+        if (was720) e.putString("quality", "auto");
+        e.apply();
+        return was720 ? "auto" : q;
     }
 
     public void setQuality(String q) {

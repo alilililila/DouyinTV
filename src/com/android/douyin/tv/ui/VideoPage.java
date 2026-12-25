@@ -1643,29 +1643,18 @@ public class VideoPage extends FrameLayout {
             return;
         }
         // API 23~28 写公共相册需要动态申请存储权限；29+ 走 MediaStore 不需要。
-        if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28 && !hasStoragePermission(act)) {
-            try {
-                android.app.Activity.class.getMethod("requestPermissions", String[].class, int.class)
-                        .invoke(act, new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},
-                                REQ_SAVE_IMAGE);
-                toast(act, "授权后再长按一次图片保存");
-            } catch (Throwable t) {
-                toast(act, "无法申请存储权限");
-            }
+        if (Build.VERSION.SDK_INT <= 28 && !hasStoragePermission(act)) {
+            act.requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                    REQ_SAVE_IMAGE);
+            toast(act, "授权后再长按一次图片保存");
             return;
         }
         saveCommentImageNow(act, url);
     }
 
     private static boolean hasStoragePermission(android.app.Activity act) {
-        try {
-            Object r = android.app.Activity.class.getMethod("checkSelfPermission", String.class)
-                    .invoke(act, android.Manifest.permission.WRITE_EXTERNAL_STORAGE);
-            return r instanceof Integer
-                    && (Integer) r == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        } catch (Throwable ignored) {
-            return true;
-        }
+        return act.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
     /** 下载原图后写入系统相册（API28- 直接写 Pictures/DouyinTV，29+ 走 MediaStore）。 */
@@ -2125,7 +2114,7 @@ public class VideoPage extends FrameLayout {
             // 4K 码率是 1080P 的四倍，沿用 25s 开画门槛会让起播等十几秒：单独一套更短更快的时间档
             final boolean fourK = is4kSource();
             DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                    // 4.4 电视起播时解码器/音频轨还在爬坡：低端机把开画门槛加到 2.5s，
+                    // 老盒子起播时解码器/音频轨还在爬坡：低端机把开画门槛加到 2.5s，
                     // 缓冲中断后要攒到 4s 才续播，免得刚续上又断，来回抖。
                     .setBufferDurationsMs(
                             fourK ? 4000 : 25000,
@@ -2170,13 +2159,12 @@ public class VideoPage extends FrameLayout {
                     }
                     // 自动档播 4K 时，短时间大量掉帧说明这台机器扛不住：本次会话改为 1080P
                     if (!standbyMode && wantPlay && droppedFrames >= 25 && !auto4kDowngraded
-                            && "auto".equals(App.get().store().quality())
-                            && (videoW >= 2560 || videoH >= 2560)) {
+                            && "auto".equals(App.get().store().quality()) && playing4k()) {
                         auto4kDowngraded = true;
                         Aweme.markAuto4kCongested();
                         Diag.w("player", "auto-4k heavy frame drop -> downgrade to 1080p");
                         handler.post(() -> {
-                            if (!released && player == exo) reloadQuality();
+                            if (!released && player == exo) reloadForQuality();
                         });
                     }
                 }
@@ -2192,13 +2180,12 @@ public class VideoPage extends FrameLayout {
                             playbackRebuffers++;
                             // 自动档 4K 连续断流两次：这台机器的网络/解码撑不住，本次会话降到 1080P
                             if (playbackRebuffers >= 2 && !auto4kDowngraded
-                                    && "auto".equals(App.get().store().quality())
-                                    && (videoW >= 2560 || videoH >= 2560)) {
+                                    && "auto".equals(App.get().store().quality()) && playing4k()) {
                                 auto4kDowngraded = true;
                                 Aweme.markAuto4kCongested();
                                 Diag.w("player", "auto-4k rebuffered twice -> downgrade to 1080p");
                                 handler.post(() -> {
-                                    if (!released && player == exo) reloadQuality();
+                                    if (!released && player == exo) reloadForQuality();
                                 });
                                 return;
                             }
@@ -2409,18 +2396,24 @@ public class VideoPage extends FrameLayout {
         post(() -> fitMedia(videoW, videoH));
     }
 
-    /** 4K 片源：元数据长边 ≥ 2000（2160p）。这类片源不预热、优先走 SurfaceView。 */
+    /** 4K 片源：元数据长边 ≥ 2000（2160p）。这类片源不预热、遥控端优先走 SurfaceView。 */
     private boolean is4kSource() {
         return item != null && Math.max(item.videoWidth, item.videoHeight) >= 2000;
     }
 
+    /** 当前确实在放 4K：运行中的解码分辨率或片源元数据任一为大，都说明吃的是 4K 档。 */
+    private boolean playing4k() {
+        return videoW >= 2560 || videoH >= 2560 || is4kSource();
+    }
+
     /**
-     * 4K 用 SurfaceView，其余（含旋转画面、后台预热）仍用 TextureView。
-     * 4K 每帧有 800 万像素，走 TextureView 要先拷成 GL 纹理再合成，大屏电视的 GPU 顶不住；
-     * SurfaceView 是独立硬件层，解码器直接出画，这条路径正是上游对大屏 4K 的做法。
+     * 4K 用 SurfaceView，其余（含旋转画面、后台预热、触摸机）仍用 TextureView。
+     * 4K 每帧有 800 万像素，走 TextureView 要先拷成 GL 纹理再合成，电视 GPU 顶不住；
+     * SurfaceView 是独立硬件层，解码器直接出画，这是上游对大屏 4K 的做法。
+     * 触摸机不切：Android 6 的 SurfaceView 不跟着页面的位移动画走，上下翻视频会不跟手。
      */
     private boolean shouldUseSurfaceView() {
-        return rotationDegrees == 0 && !standbyMode && is4kSource();
+        return rotationDegrees == 0 && !standbyMode && is4kSource() && !Ui.hasTouch(getContext());
     }
 
     private void attachVideoSurface(ExoPlayer exo) {
@@ -2430,7 +2423,8 @@ public class VideoPage extends FrameLayout {
             surfaceView.setVisibility(VISIBLE);
             try { exo.clearVideoTextureView(textureView); } catch (Throwable ignored) {}
             exo.setVideoSurfaceView(surfaceView);
-            Diag.i("player", "surface=SurfaceView 4k=" + videoW + "x" + videoH + " rot=" + rotationDegrees);
+            Diag.i("player", "surface=SurfaceView src="
+                    + (item == null ? "?" : item.videoWidth + "x" + item.videoHeight) + " rot=" + rotationDegrees);
         } else {
             surfaceView.setVisibility(GONE);
             textureView.setVisibility(VISIBLE);
@@ -3066,12 +3060,6 @@ public class VideoPage extends FrameLayout {
 
     public boolean wantsPlayback() {
         return wantPlay;
-    }
-
-    public void reloadQuality() {
-        long pos = position();
-        setAweme(item, wantPlay);
-        restorePosition = pos;
     }
 
     public void applyRepeatSetting() {

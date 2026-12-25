@@ -71,7 +71,7 @@ final class UpdateChecker {
         }
     }
 
-    /** 取 Release 里的 APK 资产地址；优先 api19/4.4 包，没有则返回 null 交给浏览器兜底。 */
+    /** 取 Release 里的 APK 资产地址；优先本分支的 api23/6.0 包，没有则返回 null 交给浏览器兜底。 */
     private static String apkAsset(JSONObject release) {
         try {
             JSONArray assets = release.optJSONArray("assets");
@@ -83,7 +83,9 @@ final class UpdateChecker {
                 String name = a.optString("name", "");
                 String u = a.optString("browser_download_url", "");
                 if (!name.toLowerCase(Locale.US).endsWith(".apk") || !u.startsWith("https://")) continue;
-                if (name.contains("api19") || name.contains("android4.4")) return u;
+                // 同一份 Release 里既有 4.4 包又有 6.0 包，别给 6.0 用户推 4.4 的包
+                if (name.contains("api19") || name.contains("android4.4")) continue;
+                if (name.contains("api23") || name.contains("android6")) return u;
                 if (first == null) first = u;
             }
             return first;

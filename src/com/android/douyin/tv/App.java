@@ -19,7 +19,6 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         instance = this;
-        enableLegacyTls();
         Diag.init(this);
         final Thread.UncaughtExceptionHandler prevHandler = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
@@ -91,18 +90,6 @@ public class App extends Application {
         return instance;
     }
 
-    /** Android 4.4（API 19）默认不启用 TLS 1.2，这里给 HttpsURLConnection 换上 TLS 1.2 工厂。 */
-    private void enableLegacyTls() {
-        if (android.os.Build.VERSION.SDK_INT >= 21) return;
-        try {
-            javax.net.ssl.TrustManagerFactory tmf =
-                    javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
-            tmf.init((java.security.KeyStore) null);
-            javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLSv1.2");
-            ctx.init(null, tmf.getTrustManagers(), new java.security.SecureRandom());
-            javax.net.ssl.HttpsURLConnection.setDefaultSSLSocketFactory(ctx.getSocketFactory());
-        } catch (Throwable ignored) {}
-    }
 
     /** 取走上一次崩溃记录（读一次即删），用于启动时提示用户。 */
     public static String takePendingCrash() {

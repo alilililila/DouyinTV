@@ -29,10 +29,8 @@ public class Aweme {
         boolean supported = false;
         boolean supports4k = false;
         try {
-            Class<?> cl = Class.forName("android.media.MediaCodecList");
-            int regular = cl.getField("REGULAR_CODECS").getInt(null);
-            Object list = cl.getConstructor(int.class).newInstance(regular);
-            MediaCodecInfo[] infos = (MediaCodecInfo[]) cl.getMethod("getCodecInfos").invoke(list);
+            MediaCodecInfo[] infos = new android.media.MediaCodecList(
+                    android.media.MediaCodecList.REGULAR_CODECS).getCodecInfos();
             for (MediaCodecInfo info : infos) {
                 if (info == null || info.isEncoder()) continue;
                 String name = info.getName();

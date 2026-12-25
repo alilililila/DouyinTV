@@ -3,7 +3,6 @@ package com.android.douyin.tv.ui.widget;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
-import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -64,7 +63,7 @@ public final class SettingsCard {
     /** 在播放页弹出设置卡片：和分享卡片同一套卡片样式，内容就是全部设置。 */
     public static void show(final Activity act, final Host host, final Runnable onDismiss) {
         if (act == null || act.isFinishing() || host == null) return;
-        if (Build.VERSION.SDK_INT >= 17 && act.isDestroyed()) return;
+        if (act.isDestroyed()) return;
         final int width = Ui.dp(act, 700);
         final int bodyH = Math.max(Ui.dp(act, 220),
                 (int) (act.getResources().getDisplayMetrics().heightPixels * 0.62f));
