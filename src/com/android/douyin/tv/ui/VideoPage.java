@@ -2001,8 +2001,10 @@ public class VideoPage extends FrameLayout {
             if (wantPlay) startImageMusic();
             return;
         }
-        // 从图文切回视频：把播放层放回来（图文时故意藏起来的）
+        // 从图文切回视频：把播放层放回来（图文时故意藏起来的）；具体用哪层由起播时的 attach 决定，
+        // 这里先把上一条留下的硬件层收掉，免得两条视频的残留帧叠在一起
         if (textureView.getVisibility() != VISIBLE) textureView.setVisibility(VISIBLE);
+        if (surfaceView.getVisibility() != GONE) surfaceView.setVisibility(GONE);
         scheduleLoadingSpinner();
         if (!urls.isEmpty()) {
             probeThenOpen(itemGeneration);
@@ -2020,8 +2022,8 @@ public class VideoPage extends FrameLayout {
      * 首页、我的、历史、收藏都走同一套候选与顺序，不再出现某个入口快、另一个入口慢。
      */
     private void probeThenOpen(final long gen) {
-        // 记住过的好线路：直接开播，不再等探测；它变慢/失败时分数会自然变差，下次重新探测。
-        if (!urls.isEmpty() && PlayRoute.isTrusted(urls.get(0))) {
+        // 记住过的好线路、或只有一条候选：没什么可比的，直接开播
+        if (!urls.isEmpty() && (urls.size() == 1 || PlayRoute.isTrusted(urls.get(0)))) {
             probeGeneration++;
             probePending = false;
             Diag.i("player", "route hit host=" + Diag.host(urls.get(0))
@@ -2032,7 +2034,8 @@ public class VideoPage extends FrameLayout {
         final int pg = ++probeGeneration;
         probePending = true;
         final java.util.List<String> snapshot = new java.util.ArrayList<>(urls);
-        PlayProbe.probe(snapshot, App.get().api().cookies().header(), 900L, good -> handler.post(() -> {
+        // 700ms 足够到达一次握手：探测只是排先后，真慢的那条交给播放器自己换线
+        PlayProbe.probe(snapshot, App.get().api().cookies().header(), 700L, good -> handler.post(() -> {
             if (released || pg != probeGeneration || gen != itemGeneration) return;
             probePending = false;
             if (good != null && !good.isEmpty()) urls = PlayProbe.reorder(urls, good);
@@ -2119,7 +2122,8 @@ public class VideoPage extends FrameLayout {
                     .setBufferDurationsMs(
                             fourK ? 4000 : 25000,
                             fourK ? 12000 : (Ui.lowEnd() ? 45000 : 50000),
-                            fourK ? 1000 : (Ui.lowEnd() ? 2500 : 2200),
+                            // 起播门槛：够 1.5s（低端 2s）就出画，别为了「一次垫满」让首帧多等一秒
+                            fourK ? 1000 : (Ui.lowEnd() ? 2000 : 1500),
                             fourK ? 3000 : 4000)
                     // 字节上限从 64MB 降到 32MB（低端机 24MB），避免 512MB~1GB 内存的机器被 GC 打断；
                     // 4K 单独给 64MB，时间档已经收紧，不会真的吃满
@@ -2439,11 +2443,12 @@ public class VideoPage extends FrameLayout {
     }
 
     /**
-     * 当前是不是在用独立硬件层出画（4K）。
-     * SurfaceView 在 Android 6 上不跟随 View 的位移动画，宿主切换/拖拽时要按这条走直切。
+     * 这条页会不会用独立硬件层出画。
+     * 按「该用哪层」判断而不是「此刻哪层可见」：起播是异步的，切页那一刻硬件层还没挂上，
+     * 照可见性判断会先做 200ms 滑动动画、动画途中硬件层才出画，于是画面不跟着滑。
      */
     public boolean usesHardwareSurface() {
-        return surfaceView.getVisibility() == VISIBLE;
+        return shouldUseSurfaceView();
     }
 
     public void setRotationDegrees(int deg) {

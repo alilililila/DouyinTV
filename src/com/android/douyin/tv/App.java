@@ -51,6 +51,11 @@ public class App extends Application {
         // 顺手把 SimpleCache 建起来：它要扫目录+开索引库，冷启动第一次播放时在主线程做要白等几百毫秒，
         // 这里先建好，首播直接拿到现成的（必须排在 trim 之后：trim 要求还没建过实例）。
         new Thread(() -> {
+            // 先扫一遍码表：第一条视频选流时要问「有没有 4K 硬解」，这步在 UI 线程做要白等一两百毫秒
+            try {
+                com.android.douyin.tv.model.Aweme.hasHardwareHevcDecoder();
+            } catch (Throwable ignored) {
+            }
             try {
                 com.android.douyin.tv.util.VideoCache.trimOnStart(App.this);
             } catch (Throwable ignored) {

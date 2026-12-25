@@ -71,7 +71,7 @@
 | 项目 | 数值 |
 | --- | --- |
 | 当前版本 | `26.12.26` |
-| 内部版本号 | `2302` |
+| 内部版本号 | `2303` |
 | Android 包名 | `com.android.douyin.tv` |
 
 ---
@@ -124,7 +124,7 @@ Windows 直接双击 `重新编译.bat`（已按本机路径配好 SDK 与 JDK8�
 自定义版本号或签名密钥用环境变量覆盖：
 
 ```shell
-DOUYIN_VERSION_NAME=26.12.26 DOUYIN_VERSION_CODE=2302 sh build.sh
+DOUYIN_VERSION_NAME=26.12.26 DOUYIN_VERSION_CODE=2303 sh build.sh
 ```
 
 ---

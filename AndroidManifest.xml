@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.android.douyin.tv"
-    android:versionCode="1177"
-    android:versionName="26.12.20">
+    android:versionCode="2303"
+    android:versionName="26.12.26">
 
     <uses-sdk android:targetSdkVersion="28" />
 

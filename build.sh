@@ -37,7 +37,7 @@ JAVAC_PLATFORM="${JAVAC_PLATFORM:-$SDK/platforms/android-23/android.jar}"
 # javac 用 JDK8：JDK17 会把 java.util.concurrent 的协变返回类型编成设备上没有的签名，运行期 NoSuchMethodError。
 JAVAC_BIN="${JAVAC_BIN:-$JDK/javac$EXE}"
 OUT="$ROOT/build"
-VERSION_CODE="${DOUYIN_VERSION_CODE:-2302}"
+VERSION_CODE="${DOUYIN_VERSION_CODE:-2303}"
 VERSION_NAME="${DOUYIN_VERSION_NAME:-26.12.26}"
 DEPS="$ROOT/libs/media3"
 MIN_API=23
