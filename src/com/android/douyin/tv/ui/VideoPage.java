@@ -54,7 +54,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** 全屏视频页：Media3 ExoPlayer (TextureView 无感切集预热 + SimpleCache) + 自动隐藏控制层。 */
+/** 全屏视频页：Media3 ExoPlayer（4K 走 SurfaceView，其余 TextureView 无感切集预热 + SimpleCache）+ 自动隐藏控制层。 */
 public class VideoPage extends FrameLayout {
     public interface Listener {
         void onProgress(VideoPage page, long positionMs, long durationMs);
