@@ -3,14 +3,14 @@ package com.android.douyin.tv.util;
 import android.content.Context;
 import android.net.Uri;
 
-import com.google.android.exoplayer2.database.StandaloneDatabaseProvider;
-import com.google.android.exoplayer2.upstream.DataSource;
-import com.google.android.exoplayer2.upstream.DataSpec;
-import com.google.android.exoplayer2.ext.okhttp.OkHttpDataSource;
-import com.google.android.exoplayer2.upstream.cache.CacheDataSource;
-import com.google.android.exoplayer2.upstream.cache.CacheWriter;
-import com.google.android.exoplayer2.upstream.cache.LeastRecentlyUsedCacheEvictor;
-import com.google.android.exoplayer2.upstream.cache.SimpleCache;
+import androidx.media3.database.StandaloneDatabaseProvider;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DataSpec;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.cache.CacheDataSource;
+import androidx.media3.datasource.cache.CacheWriter;
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
+import androidx.media3.datasource.cache.SimpleCache;
 
 import com.android.douyin.tv.App;
 import com.android.douyin.tv.model.Aweme;
@@ -157,16 +157,19 @@ public final class VideoCache {
         }
     }
 
-    public static OkHttpDataSource.Factory httpFactory() {
+    public static DefaultHttpDataSource.Factory httpFactory() {
         Map<String, String> headers = new HashMap<>();
         headers.put("Origin", "https://www.douyin.com");
         headers.put("Referer", "https://www.douyin.com/");
         headers.put("Accept", "*/*");
         String cookies = App.get().api().cookies().header();
         if (!cookies.isEmpty()) headers.put("Cookie", cookies);
-        return new OkHttpDataSource.Factory(com.android.douyin.tv.net.Http.mediaClient())
+        return new DefaultHttpDataSource.Factory()
                 .setUserAgent(com.android.douyin.tv.net.Http.UA)
-                .setDefaultRequestProperties(headers);
+                .setDefaultRequestProperties(headers)
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(6000)
+                .setReadTimeoutMs(10000);
     }
 
     public static DataSource.Factory dataSourceFactory(Context c) {

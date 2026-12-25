@@ -8,12 +8,12 @@
 
 抖音第三方 **Android TV / 平板 / 老盒子客户端**，基于 [Amor5207/douyin-tv](https://github.com/Amor5207/douyin-tv) 修改
 
-[![Version](https://img.shields.io/badge/version-26.12.17-2ea44f?style=flat-square)](../../releases)
-[![Android](https://img.shields.io/badge/Android-4.4%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#系统要求与安装)
+[![Version](https://img.shields.io/badge/version-26.12.25-2ea44f?style=flat-square)](../../releases)
+[![Android](https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white)](#系统要求与安装)
 [![Arch](https://img.shields.io/badge/arch-ARMv7%20%7C%20ARM64%20%7C%20x86%20%7C%20x86__64-16a34a?style=flat-square)](../../releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 
-[下载 26.12.17](../../releases) · [界面预览](#界面预览) · [本分支改了什么](#本分支改了什么) · [构建项目](#构建项目)
+[下载 26.12.25](../../releases) · [界面预览](#界面预览) · [本分支改了什么](#本分支改了什么) · [构建项目](#构建项目)
 
 <br>
 
@@ -29,9 +29,10 @@
 - **图文**：默认不混进播放流，需要时到「我的 → 设置 → 播放」打开「播放流显示图文」；图文支持左右切图，动态图会动。
 - **触摸手势**：单击暂停/继续，长按倍速，左右滑动快进快退，双指放大画面时全部菜单自动隐藏。
 - **平板侧边视图**：横屏时视频在左、侧栏在右，侧栏可收缩展开（触摸版带 150ms 动画，电视遥控版不加侧栏，也不加载这些逻辑）。
-- **低版本与多设备**：最低兼容 **Android 4.4（API 19）**，老电视盒子、老平板都能装；触摸设备与纯遥控设备走两套交互，互不拖累。
+- **大屏 4K**：播放内核走上游的 Media3，4K 片源改用 SurfaceView 硬件层直出、不参与双解码器预热，默认档只在「屏幕大于 1080P + 有 4K 硬解」时才上 4K；真跑不动会自动降回 1080P 并在本次会话里记住。
+- **低版本与多设备**：本分支最低 **Android 6.0（API 23）**；想要 Android 4.4 的老盒子包请切到 `api19` 分支。触摸设备与纯遥控设备走两套交互，互不拖累。
 
-**默认清晰度是 720P**，想更高到「我的 → 设置 → 播放 → 视频清晰度」里改，改完当前视频立即换流并接着播，不用重启。
+**默认清晰度是「最高画质」**，会自动按屏幕与硬解能力挑档；想固定到 1080P / 720P 到「我的 → 设置 → 播放 → 视频清晰度」里改，改完当前视频立即换流并接着播，不用重启。
 
 ## 本分支改了什么
 
@@ -69,8 +70,8 @@
 
 | 项目 | 数值 |
 | --- | --- |
-| 当前版本 | `26.12.17` |
-| 内部版本号 | `1170` |
+| 当前版本 | `26.12.25` |
+| 内部版本号 | `2301` |
 | Android 包名 | `com.android.douyin.tv` |
 
 ---
@@ -79,12 +80,12 @@
 
 | 项目 | 要求 |
 | --- | --- |
-| 系统版本 | Android 4.4（API 19）及以上 |
-| 适用设备 | 智能电视、投影仪、Android TV 盒子、Android 4.4+ 老平板 |
-| 解码能力 | 支持 H.264 / H.265 硬件解码 |
+| 系统版本 | Android 6.0（API 23）及以上 |
+| 适用设备 | 智能电视、投影仪、Android TV 盒子、Android 6.0+ 平板 |
+| 解码能力 | 支持 H.264 / H.265 硬件解码（4K 需要 2160p 硬解） |
 | 架构兼容 | 纯 Java 实现，32 位 / 64 位 ARM 与 x86 全架构通用 |
 
-1. 从 [Releases](../../releases) 下载 `DouyinTV-26.12.17-android4.4-api19.apk`（通用包，Android 4.4 起可装）。如需 Android 6.0 起的 minSdk 版本，可按下方「构建项目」自行出一个，功能完全相同。
+1. 从 [Releases](../../releases) 下载 `DouyinTV-26.12.25-android6.0-api23.apk`（Android 6.0 起可装；纯 Java，无 .so，arm64-v8a / armeabi-v7a 都能装）。Android 4.4 老设备请用 `api19` 分支的 `DouyinTV-26.12.20-android4.4-api19.apk`。
 2. 通过 U 盘、局域网传输或 ADB 安装到电视、盒子或平板。
 3. 打开应用后用手机抖音 App 扫码登录即可开始刷视频、看直播（不登录也能看，只是「我的」「关注」没内容）。
 
@@ -104,29 +105,26 @@ Windows 使用 `tools\adb-debug.bat`。详细说明见 [docs/DEBUG.md](docs/DEBU
 
 ## 构建项目
 
-无需 Gradle，直接用 Android SDK 命令行工具链（Android SDK Platform 35 + Build-Tools 35.0.0）。源码只有一套，按 `MIN_API` 出两个包；播放内核兼容层已随仓库提供（`libs/exo2` 为 jar 与预编译 DEX，开箱即用，不需要联网）。
+无需 Gradle，直接用 Android SDK 命令行工具链（Android SDK Platform 35 + Build-Tools 35.0.0）。本分支是 **Android 6.0（minSdk 23）+ 上游 Media3 播放内核**：Media3 依赖由 `tools/FetchMedia3.java` 首次构建时自动下载，`libs/media3/jars` 里的 okhttp/okio 已经随仓库提供。
 
-**Android 4.4+（通用包，minSdk 19）**：
+**Android 6.0+（本分支，minSdk 23）**：
 
 ```shell
 export ANDROID_SDK_ROOT=/path/to/android-sdk
-# JDK 8 的 javac 用于按 API 19 校验 java.* 签名；boot19.jar 为 Android 4.4 android.jar 的副本
-JAVAC_BIN=$JAVA8_HOME/bin/javac JAVAC_BOOT=/path/to/boot19.jar sh build.sh
-```
-
-`JAVAC_BOOT` 可以省略（只按 `android-19/android.jar` 校验应用 API），但带上更稳，能避免 JDK8 把 `java.util.concurrent` 的协变返回类型编成 4.4 上不存在的签名。
-
-**Android 6.0+（API 23 包）**：源码与通用包完全相同，只把最低版本提到 23，不需要 `boot19.jar`：
-
-```shell
-MIN_API=23 JAVAC_PLATFORM=$ANDROID_SDK_ROOT/platforms/android-35/android.jar \
+MIN_API=23 JAVAC_PLATFORM=$ANDROID_SDK_ROOT/platforms/android-23/android.jar \
     JAVAC_BIN=$JAVA8_HOME/bin/javac sh build.sh
 ```
+
+Windows 直接双击 `重新编译.bat`（已按本机路径配好 SDK 与 JDK8）。
+
+> `JAVAC_BIN` 用 JDK 8 的 javac、`JAVAC_PLATFORM` 指到 `android-23/android.jar`，编译期就按 API 23 校验应用层 API；**不要**给 23 设 `JAVAC_BOOT`——android-23 里没有 `java.lang.invoke`，会编不过 lambda。
+
+**Android 4.4+（minSdk 19，Media3 的兼容层）**：源码在 `api19` 分支上；本分支要出 4.4 包时用 `EXO_DIR=libs/exo2 MIN_API=19` 并加上 `JAVAC_BOOT=/path/to/boot19.jar`，见 `重新编译-api19.bat`。
 
 自定义版本号或签名密钥用环境变量覆盖：
 
 ```shell
-DOUYIN_VERSION_NAME=26.12.17 DOUYIN_VERSION_CODE=1170 sh build.sh
+DOUYIN_VERSION_NAME=26.12.25 DOUYIN_VERSION_CODE=2301 sh build.sh
 ```
 
 ---
@@ -141,7 +139,7 @@ DOUYIN_VERSION_NAME=26.12.17 DOUYIN_VERSION_CODE=1170 sh build.sh
 | `src/com/android/douyin/tv/ui/` | 大屏原生播放页、触摸版交互、弹幕层、个人中心与弹窗组件 |
 | `src/com/android/douyin/tv/update/` | 应用内自更新检查、下载与校验流程（默认关闭，`UpdateConfig.BASE` 为空即停用） |
 | `src/com/android/douyin/tv/util/` | 本地缓存、图片与二维码生成、主题与偏好存储、局域网中转服务 |
-| `libs/` | 播放内核兼容层（`exo2` 预编译依赖）、zxing 二维码库 |
+| `libs/` | 播放内核依赖（`media3` 由 FetchMedia3 拉取 + okhttp/okio）、4.4 兼容层（`exo2`）、zxing 二维码库 |
 | `tools/` | 依赖自动拉取脚本（`FetchMedia3.java` / `FetchExo2.java`）与 adb 调试脚本 |
 | `docs/` | 调试说明（`DEBUG.md`）与界面截图 |
 

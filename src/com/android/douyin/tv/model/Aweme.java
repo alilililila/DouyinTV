@@ -15,12 +15,19 @@ import java.util.Set;
 
 public class Aweme {
     private static volatile Boolean cachedHwHevc;
+    private static volatile Boolean cachedHw4kHevc;
+    /** 自动档下 4K 卡过一次（掉帧或连续重缓冲），本次会话不再自动选 4K。 */
+    private static volatile boolean autoCapAt1080p;
 
-    /** Detect hardware HEVC decoder once so legacy H.264-only boxes never regress. */
-    public static boolean hasHardwareHevcDecoder() {
-        Boolean cached = cachedHwHevc;
-        if (cached != null) return cached;
+    public static void markAuto4kCongested() {
+        autoCapAt1080p = true;
+    }
+
+    /** 硬件 HEVC 与 4K HEVC 支持情况一次扫完：老盒子只解 H.264，别让它去碰 HEVC/4K。 */
+    private static synchronized void detectHevc() {
+        if (cachedHwHevc != null && cachedHw4kHevc != null) return;
         boolean supported = false;
+        boolean supports4k = false;
         try {
             Class<?> cl = Class.forName("android.media.MediaCodecList");
             int regular = cl.getField("REGULAR_CODECS").getInt(null);
@@ -36,16 +43,50 @@ public class Aweme {
                     continue;
                 }
                 for (String type : info.getSupportedTypes()) {
-                    if ("video/hevc".equalsIgnoreCase(type)) {
-                        supported = true;
-                        break;
+                    if (!"video/hevc".equalsIgnoreCase(type)) continue;
+                    supported = true;
+                    if (!supports4k) {
+                        try {
+                            MediaCodecInfo.CodecCapabilities caps = info.getCapabilitiesForType(type);
+                            MediaCodecInfo.VideoCapabilities vc = caps == null ? null : caps.getVideoCapabilities();
+                            if (vc != null && vc.isSizeSupported(3840, 2160)) supports4k = true;
+                        } catch (Throwable ignored) {}
                     }
+                    break;
                 }
-                if (supported) break;
+                if (supported && supports4k) break;
             }
         } catch (Throwable ignored) {}
         cachedHwHevc = supported;
-        return supported;
+        cachedHw4kHevc = supports4k;
+    }
+
+    /** Detect hardware HEVC decoder once so legacy H.264-only boxes never regress. */
+    public static boolean hasHardwareHevcDecoder() {
+        if (cachedHwHevc == null) detectHevc();
+        return Boolean.TRUE.equals(cachedHwHevc);
+    }
+
+    /** 只有真能硬解 2160p 的机器才值得自动上 4K；软解 4K 一定卡。 */
+    public static boolean hasHardware4kHevcDecoder() {
+        if (cachedHw4kHevc == null) detectHevc();
+        return Boolean.TRUE.equals(cachedHw4kHevc);
+    }
+
+    /** 自动档：屏幕物理分辨率超过 1080P、有 4K 硬解、本次会话没卡过，才选 4K。 */
+    private static boolean shouldAutoUse4k() {
+        if (autoCapAt1080p || !hasHardware4kHevcDecoder()) return false;
+        try {
+            com.android.douyin.tv.App app = com.android.douyin.tv.App.get();
+            if (app == null) return false;
+            android.view.WindowManager wm = (android.view.WindowManager)
+                    app.getSystemService(android.content.Context.WINDOW_SERVICE);
+            android.view.Display d = wm == null ? null : wm.getDefaultDisplay();
+            if (d == null) return false;
+            android.view.Display.Mode mode = d.getMode();
+            return mode != null && Math.max(mode.getPhysicalWidth(), mode.getPhysicalHeight()) > 2048;
+        } catch (Throwable ignored) {}
+        return false;
     }
 
     public String id = "";
@@ -140,8 +181,11 @@ public class Aweme {
     public List<String> playCandidates(String ratio) {
         Set<String> out = new LinkedHashSet<>();
         boolean hwHevc = hasHardwareHevcDecoder();
-        boolean maxQuality = ratio == null || "auto".equals(ratio) || "4k".equals(ratio);
-        String resolvedRatio = maxQuality ? "1080p" : ratio;
+        boolean force4k = "4k".equals(ratio);
+        boolean autoMode = ratio == null || "auto".equals(ratio);
+        // 自动档只在「大屏 + 4K 硬解 + 没卡过」时才上 4K，其余一律按 1080P 排
+        boolean maxQuality = force4k || (autoMode && shouldAutoUse4k());
+        String resolvedRatio = maxQuality || autoMode ? "1080p" : ratio;
         final int target = maxQuality ? 2160
                 : "1080p".equals(resolvedRatio) ? 1080
                 : "540p".equals(resolvedRatio) ? 540 : 720;
@@ -171,10 +215,20 @@ public class Aweme {
         // Tier 1: per-rendition signed /aweme/v1/play/?...file_id=... URLs (keeps exact HEVC/4K stream).
         // 实测直连 CDN 域名（v*-web/-weba.douyinvod.com）在这类电视上稳定 403，
         // 而签名的 play 接口每次都成功；先试它，避免每条片源白白多等 4×1.2s 的重试。
+        // 4K 档只占前 3 个槽位，后面必须留 1080P 签名流兜底，4K 全挂时还能降档播
+        int tier1Cap = maxQuality ? 3 : 5;
         for (Rendition r : sorted) {
             for (String url : r.urls) {
-                if (url != null && url.contains("/aweme/v1/play/") && out.size() < 5) {
+                if (url != null && url.contains("/aweme/v1/play/") && out.size() < tier1Cap) {
                     out.add(url);
+                }
+            }
+        }
+        if (maxQuality) {
+            for (Rendition r : sorted) {
+                if (r.pixels > 1088) continue;
+                for (String url : r.urls) {
+                    if (url != null && url.contains("/aweme/v1/play/") && out.size() < 5) out.add(url);
                 }
             }
         }

@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,19 +23,19 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.google.android.exoplayer2.audio.AudioAttributes;
-import com.google.android.exoplayer2.C;
-import com.google.android.exoplayer2.MediaItem;
-import com.google.android.exoplayer2.PlaybackException;
-import com.google.android.exoplayer2.Player;
-import com.google.android.exoplayer2.video.VideoSize;
-import com.google.android.exoplayer2.DefaultLoadControl;
-import com.google.android.exoplayer2.DefaultRenderersFactory;
-import com.google.android.exoplayer2.ExoPlayer;
-import com.google.android.exoplayer2.analytics.AnalyticsListener;
-import com.google.android.exoplayer2.analytics.AnalyticsListener.EventTime;
-import com.google.android.exoplayer2.source.DefaultMediaSourceFactory;
-import com.google.android.exoplayer2.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.VideoSize;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
+import androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 
 import com.android.douyin.tv.App;
 import com.android.douyin.tv.MainActivity;
@@ -118,6 +119,8 @@ public class VideoPage extends FrameLayout {
 
     public Aweme item;
     private final android.widget.ImageView coverView;
+    /** 4K 片源走它：独立硬件层，4K 帧不用再经 GPU 纹理合成，大屏上不掉帧。 */
+    private final SurfaceView surfaceView;
     private final TextureView textureView;
     /** 图文的动图（实况图）图层：第一次真的遇到动图才创建，没开图文/没动图的用户零开销。 */
     private LivePhotoView livePhoto;
@@ -245,6 +248,10 @@ public class VideoPage extends FrameLayout {
     private long attemptStarted;
     private long lastBufferedPosition;
     private long rebufferStartPosition;
+    /** 本条视频已经「自动降档」过一次，避免反复重载。 */
+    private boolean auto4kDowngraded;
+    /** 本条视频起播后的重缓冲次数：4K 连断两次就认为这台机器扛不住 4K。 */
+    private int playbackRebuffers;
     private long lastTickSec = -1;
     private boolean tickerRunning;
     private boolean chromeVisible = false;
@@ -410,6 +417,12 @@ public class VideoPage extends FrameLayout {
         super(c);
         setBackgroundColor(Color.BLACK);
         setClipChildren(false);
+
+        // 两层渲染面：4K 走 SurfaceView（硬件层直出），其余仍走 TextureView（预热后切页不闪）。
+        // SurfaceView 默认在窗口之下，封面/弹幕/菜单这些窗口内的图层照样盖在它上面。
+        surfaceView = new SurfaceView(c);
+        surfaceView.setVisibility(GONE);
+        addView(surfaceView, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER));
 
         // TextureView 是视图层级内的图层，不会像 SurfaceView 那样另开独立硬件层；
         // 标成不透明可以让合成器省掉一次混合，老电视的 GPU 更省力。
@@ -1905,6 +1918,8 @@ public class VideoPage extends FrameLayout {
         wantPlay = autoPlay;
         userPaused = false;
         standbyMode = false;
+        auto4kDowngraded = false;
+        playbackRebuffers = 0;
         lastTickSec = -1;
         restorePosition = 0;
         liked = a != null && a.userDigged == 1;
@@ -2057,7 +2072,8 @@ public class VideoPage extends FrameLayout {
 
     /** 后台预热下一条视频的首帧与缓冲，切入时直接起播实现无感切换。 */
     public synchronized void prepareStandby() {
-        if (released || !canUseStandbyDecoder() || item == null || player != null || failed) return;
+        // 4K 不预热：很多盒子只支持单路 4K 硬解，后台再开一路会把正在播的那路也拖到掉帧
+        if (released || !canUseStandbyDecoder() || is4kSource() || item == null || player != null || failed) return;
         if (urls.isEmpty()) urls = item.playCandidates(App.get().store().quality());
         if (urls.isEmpty()) return;
         if (urls.size() > 1) urls = PlayRoute.sort(urls);
@@ -2084,20 +2100,41 @@ public class VideoPage extends FrameLayout {
         attemptStarted = SystemClock.elapsedRealtime();
         lastBufferedPosition = 0;
         rebufferStartPosition = 0;
+        playbackRebuffers = 0;
         Diag.i("player", "open idx=" + urlIndex + "/" + urls.size()
                 + " host=" + Diag.host(url) + " standby=" + standbyMode
                 + " quality=" + App.get().store().quality());
 
         try {
             DefaultRenderersFactory renderers = new DefaultRenderersFactory(getContext())
-                    .setEnableDecoderFallback(true);
+                    .setEnableDecoderFallback(true)
+                    // 硬解优先：HEVC 4K 一旦落到软解就必然卡，这里把硬件解码器排到最前面（同上游）
+                    .setMediaCodecSelector((mime, secure, tunnelingProhibited) -> {
+                        List<androidx.media3.exoplayer.mediacodec.MediaCodecInfo> codecs =
+                                new ArrayList<>(androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT
+                                        .getDecoderInfos(mime, secure, tunnelingProhibited));
+                        if (!androidx.media3.common.MimeTypes.VIDEO_H265.equals(mime)) return codecs;
+                        List<androidx.media3.exoplayer.mediacodec.MediaCodecInfo> hw = new ArrayList<>();
+                        for (androidx.media3.exoplayer.mediacodec.MediaCodecInfo c : codecs) {
+                            if (c.hardwareAccelerated && !c.softwareOnly && !isSoftwareDecoder(c.name)) {
+                                hw.add(c);
+                            }
+                        }
+                        return hw.isEmpty() ? codecs : hw;
+                    });
+            // 4K 码率是 1080P 的四倍，沿用 25s 开画门槛会让起播等十几秒：单独一套更短更快的时间档
+            final boolean fourK = is4kSource();
             DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
                     // 4.4 电视起播时解码器/音频轨还在爬坡：低端机把开画门槛加到 2.5s，
                     // 缓冲中断后要攒到 4s 才续播，免得刚续上又断，来回抖。
-                    .setBufferDurationsMs(25000, Ui.lowEnd() ? 45000 : 50000,
-                            Ui.lowEnd() ? 2500 : 2200, 4000)
-                    // 字节上限从 64MB 降到 32MB（低端机 24MB），避免 512MB~1GB 内存的机器被 GC 打断
-                    .setTargetBufferBytes((Ui.lowEnd() ? 24 : 32) * 1024 * 1024)
+                    .setBufferDurationsMs(
+                            fourK ? 4000 : 25000,
+                            fourK ? 12000 : (Ui.lowEnd() ? 45000 : 50000),
+                            fourK ? 1000 : (Ui.lowEnd() ? 2500 : 2200),
+                            fourK ? 3000 : 4000)
+                    // 字节上限从 64MB 降到 32MB（低端机 24MB），避免 512MB~1GB 内存的机器被 GC 打断；
+                    // 4K 单独给 64MB，时间档已经收紧，不会真的吃满
+                    .setTargetBufferBytes((fourK ? 64 : Ui.lowEnd() ? 24 : 32) * 1024 * 1024)
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build();
             AudioAttributes audioAttributes = new AudioAttributes.Builder()
@@ -2131,6 +2168,17 @@ public class VideoPage extends FrameLayout {
                     if (droppedFrames >= 5) {
                         Diag.w("player", "dropped-frames=" + droppedFrames + " elapsed=" + elapsedMs + "ms");
                     }
+                    // 自动档播 4K 时，短时间大量掉帧说明这台机器扛不住：本次会话改为 1080P
+                    if (!standbyMode && wantPlay && droppedFrames >= 25 && !auto4kDowngraded
+                            && "auto".equals(App.get().store().quality())
+                            && (videoW >= 2560 || videoH >= 2560)) {
+                        auto4kDowngraded = true;
+                        Aweme.markAuto4kCongested();
+                        Diag.w("player", "auto-4k heavy frame drop -> downgrade to 1080p");
+                        handler.post(() -> {
+                            if (!released && player == exo) reloadQuality();
+                        });
+                    }
                 }
             });
             exo.addListener(new Player.Listener() {
@@ -2141,6 +2189,19 @@ public class VideoPage extends FrameLayout {
                             // 只是让预载让路几秒，别整队取消：取消了排队里的下一条就白垫了
                             VideoCache.holdPreload(6000L);
                             spinner.setVisibility(VISIBLE);
+                            playbackRebuffers++;
+                            // 自动档 4K 连续断流两次：这台机器的网络/解码撑不住，本次会话降到 1080P
+                            if (playbackRebuffers >= 2 && !auto4kDowngraded
+                                    && "auto".equals(App.get().store().quality())
+                                    && (videoW >= 2560 || videoH >= 2560)) {
+                                auto4kDowngraded = true;
+                                Aweme.markAuto4kCongested();
+                                Diag.w("player", "auto-4k rebuffered twice -> downgrade to 1080p");
+                                handler.post(() -> {
+                                    if (!released && player == exo) reloadQuality();
+                                });
+                                return;
+                            }
                         } else {
                             scheduleLoadingSpinner();
                         }
@@ -2184,7 +2245,7 @@ public class VideoPage extends FrameLayout {
 
                 @Override public void onVideoSizeChanged(VideoSize videoSize) {
                     if (player == exo && !released && videoSize != null) {
-                        com.google.android.exoplayer2.Format vf = exo.getVideoFormat();
+                        androidx.media3.common.Format vf = exo.getVideoFormat();
                         String mime = vf != null && vf.sampleMimeType != null ? vf.sampleMimeType : "?";
                         String color = vf != null && vf.colorInfo != null ? String.valueOf(vf.colorInfo) : "sdr";
                         Diag.i("player", "video-size=" + videoSize.width + "x" + videoSize.height
@@ -2348,21 +2409,47 @@ public class VideoPage extends FrameLayout {
         post(() -> fitMedia(videoW, videoH));
     }
 
+    /** 4K 片源：元数据长边 ≥ 2000（2160p）。这类片源不预热、优先走 SurfaceView。 */
+    private boolean is4kSource() {
+        return item != null && Math.max(item.videoWidth, item.videoHeight) >= 2000;
+    }
+
     /**
-     * 统一用 TextureView 渲染，不再切 SurfaceView。
-     * 4.4 上 SurfaceView 是独立硬件层：从预热（TextureView）切到它时，解码器要重新配置输出面、
-     * 硬件层要重新分配缓冲，这中间没有有效帧就是纯黑，于是出现"封面刚退→黑一下→才开始播"。
-     * TextureView 一直在视图层级里，首帧早就画在上面，切页时不动它就不会闪。
+     * 4K 用 SurfaceView，其余（含旋转画面、后台预热）仍用 TextureView。
+     * 4K 每帧有 800 万像素，走 TextureView 要先拷成 GL 纹理再合成，大屏电视的 GPU 顶不住；
+     * SurfaceView 是独立硬件层，解码器直接出画，这条路径正是上游对大屏 4K 的做法。
      */
+    private boolean shouldUseSurfaceView() {
+        return rotationDegrees == 0 && !standbyMode && is4kSource();
+    }
+
     private void attachVideoSurface(ExoPlayer exo) {
         if (exo == null) return;
-        textureView.setVisibility(VISIBLE);
-        exo.setVideoTextureView(textureView);
-        Diag.i("player", "surface=TextureView rot=" + rotationDegrees + " standby=" + standbyMode);
+        if (shouldUseSurfaceView()) {
+            textureView.setVisibility(GONE);
+            surfaceView.setVisibility(VISIBLE);
+            try { exo.clearVideoTextureView(textureView); } catch (Throwable ignored) {}
+            exo.setVideoSurfaceView(surfaceView);
+            Diag.i("player", "surface=SurfaceView 4k=" + videoW + "x" + videoH + " rot=" + rotationDegrees);
+        } else {
+            surfaceView.setVisibility(GONE);
+            textureView.setVisibility(VISIBLE);
+            try { exo.clearVideoSurfaceView(surfaceView); } catch (Throwable ignored) {}
+            exo.setVideoTextureView(textureView);
+            Diag.i("player", "surface=TextureView rot=" + rotationDegrees + " standby=" + standbyMode);
+        }
     }
 
     public int getRotationDegrees() {
         return rotationDegrees;
+    }
+
+    /**
+     * 当前是不是在用独立硬件层出画（4K）。
+     * SurfaceView 在 Android 6 上不跟随 View 的位移动画，宿主切换/拖拽时要按这条走直切。
+     */
+    public boolean usesHardwareSurface() {
+        return surfaceView.getVisibility() == VISIBLE;
     }
 
     public void setRotationDegrees(int deg) {
@@ -2400,10 +2487,21 @@ public class VideoPage extends FrameLayout {
                 ? Math.max(0, (mediaClipWidth - width) / 2) : 0;
         FrameLayout.LayoutParams old = (FrameLayout.LayoutParams) textureView.getLayoutParams();
         if (old != null && old.width == width && old.height == height
-                && old.gravity == gravity && old.leftMargin == leftMargin) return;
+                && old.gravity == gravity && old.leftMargin == leftMargin
+                && surfaceHasLayout(width, height, gravity, leftMargin)) return;
         FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(width, height, gravity);
         tlp.leftMargin = leftMargin;
         textureView.setLayoutParams(tlp);
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(width, height, gravity);
+        slp.leftMargin = leftMargin;
+        surfaceView.setLayoutParams(slp);
+    }
+
+    /** SurfaceView 尺寸没变就不再重设，避免每次尺寸回调都触发一次硬件层重排。 */
+    private boolean surfaceHasLayout(int width, int height, int gravity, int leftMargin) {
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) surfaceView.getLayoutParams();
+        return lp != null && lp.width == width && lp.height == height
+                && lp.gravity == gravity && lp.leftMargin == leftMargin;
     }
 
     /**
@@ -2954,7 +3052,7 @@ public class VideoPage extends FrameLayout {
     public String currentQualityLabel() {
         try {
             if (player != null) {
-                com.google.android.exoplayer2.Format f = player.getVideoFormat();
+                androidx.media3.common.Format f = player.getVideoFormat();
                 if (f != null && f.width > 0 && f.height > 0) {
                     int side = Math.min(f.width, f.height);
                     return side >= 2000 ? "4K" : side >= 1400 ? "2K" : side >= 1000 ? "1080P"
@@ -3649,6 +3747,7 @@ public class VideoPage extends FrameLayout {
         // 图文不播视频：把播放器那层收掉。否则切图时图片淡入/平移会透出上一条视频的残留帧
         // （用户看到的「上一个视频封面在底部露出来」），顺带少一层纹理合成。
         if (textureView.getVisibility() != INVISIBLE) textureView.setVisibility(INVISIBLE);
+        surfaceView.setVisibility(GONE);
         hideLoadingSpinner();
         refreshImageDots();
         // 进度条对图文没有意义，直接收掉；时间位置改成页码
@@ -3813,6 +3912,7 @@ public class VideoPage extends FrameLayout {
             // 只解绑不解视图：TextureView 保持可见、SurfaceTexture 不被销毁，
             // 新播放器接上来时不用重建输出面，首帧更快出画；残留旧帧由封面遮住。
             try { player.clearVideoTextureView(textureView); } catch (Throwable ignored) {}
+            try { player.clearVideoSurfaceView(surfaceView); } catch (Throwable ignored) {}
             try { player.stop(); } catch (Throwable ignored) {}
             try { player.release(); } catch (Throwable ignored) {}
             player = null;

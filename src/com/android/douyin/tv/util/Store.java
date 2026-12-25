@@ -337,13 +337,16 @@ public final class Store {
     }
 
     public String quality() {
-        // API19 老电视默认给 720P：1080P/4K 解码容易掉帧，"自动"还会挑最高档。
         String q = prefs.getString("quality", null);
-        if (q == null) return "720p";
-        // 老版本默认是 "auto"，第一次读到就顺手改成 720P；用户之后主动选"自动"不会被再覆盖。
-        if ("auto".equals(q) && !prefs.getBoolean("quality_seeded", false)) {
-            prefs.edit().putString("quality", "720p").putBoolean("quality_seeded", true).apply();
-            return "720p";
+        if (q == null) return "auto";
+        // 4.4 版把默认档写死成了 720P（带 quality_seeded 标记），这里一次性改回「最高画质」，
+        // 之后用户在设置里选过的档位不会再被覆盖。
+        if (prefs.getBoolean("quality_seeded", false)) {
+            prefs.edit().remove("quality_seeded").apply();
+            if ("720p".equals(q)) {
+                prefs.edit().putString("quality", "auto").apply();
+                return "auto";
+            }
         }
         return q;
     }

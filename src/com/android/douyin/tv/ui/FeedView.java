@@ -728,8 +728,9 @@ public class FeedView extends FrameLayout {
                         page.touchSeekTo(target);
                         showSeekHud(dx < 0 ? -1 : 1, target);
                     }
-                } else if (touchMode == TOUCH_VERT && page != null) {
-                    // 画面只跟手一小段（0.45 位移），滑一点点就有反馈，但不至于整块飞出去
+                } else if (touchMode == TOUCH_VERT && page != null && !page.usesHardwareSurface()) {
+                    // 画面只跟手一小段（0.45 位移），滑一点点就有反馈，但不至于整块飞出去；
+                    // 4K 是独立硬件层出画，位移动画带不动它，干脆不跟手，松手直接切
                     page.setTranslationY(dy * 0.45f);
                 }
                 return true;
@@ -914,7 +915,10 @@ public class FeedView extends FrameLayout {
         bringChildToFront(targetPage);
         if (menu != null) bringChildToFront(menu);
 
-        if (dir == 0 || !isShown()) {
+        // 4K 走独立硬件层（SurfaceView），Android 6 上它不跟随页面的位移动画：
+        // 有硬件层参与时直接切，别出现「画面不动、封面在滑」的脱节
+        final boolean hardwareSurface = oldPage.usesHardwareSurface() || targetPage.usesHardwareSurface();
+        if (dir == 0 || !isShown() || hardwareSurface) {
             oldPage.releasePlayer();
             oldPage.setVisibility(GONE);
             oldPage.setTranslationY(0f);

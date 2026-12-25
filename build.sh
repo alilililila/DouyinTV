@@ -30,21 +30,21 @@ case "$OS" in
 esac
 BT="$SDK/build-tools/35.0.0"
 PLATFORM="$SDK/platforms/android-35/android.jar"
-# javac/D8 用的平台 jar：老设备构建传 android-19，编译期就能挡住 4.4 不存在的 API
-JAVAC_PLATFORM="${JAVAC_PLATFORM:-$PLATFORM}"
+# javac/D8 用的平台 jar：按 min-api 走，编译期就能挡住低版本不存在的 API（4.4 构建传 android-19）
+JAVAC_PLATFORM="${JAVAC_PLATFORM:-$SDK/platforms/android-23/android.jar}"
 # 老设备构建：用 JDK8 的 javac + -bootclasspath，这样 java.* 也按 API19 校验
 # （JDK17 会把 java.util.concurrent 的协变返回类型编成设备上没有的签名，运行期 NoSuchMethodError）
 JAVAC_BIN="${JAVAC_BIN:-$JDK/javac$EXE}"
 BOOTARG=""
 if [ -n "${JAVAC_BOOT:-}" ]; then BOOTARG="-bootclasspath $(wpath "$JAVAC_BOOT")"; fi
 OUT="$ROOT/build"
-VERSION_CODE="${DOUYIN_VERSION_CODE:-1177}"
-VERSION_NAME="${DOUYIN_VERSION_NAME:-26.12.20}"
-# 本仓库是 api19 主线：默认走 libs/exo2 兼容层 + min-api 19。
-# 想按上游 Media3 / API 23 构建：EXO_DIR=libs/media3 EXO_FETCHER=FetchMedia3 MIN_API=23。
-EXO_DIR="${EXO_DIR:-$ROOT/libs/exo2}"
-EXO_FETCHER="${EXO_FETCHER:-FetchExo2}"
-MIN_API="${MIN_API:-19}"
+VERSION_CODE="${DOUYIN_VERSION_CODE:-2301}"
+VERSION_NAME="${DOUYIN_VERSION_NAME:-26.12.25}"
+# 本仓库是 api23 主线（Android 6.0 起）：走上游 Media3 + min-api 23。
+# 想按 Android 4.4 构建：EXO_DIR=libs/exo2 EXO_FETCHER=FetchExo2 MIN_API=19（见 重新编译-api19.bat）。
+EXO_DIR="${EXO_DIR:-$ROOT/libs/media3}"
+EXO_FETCHER="${EXO_FETCHER:-FetchMedia3}"
+MIN_API="${MIN_API:-23}"
 
 # Windows 上偶尔有进程（杀毒/索引）临时占着 build 目录句柄导致删不掉，
 # 只要目录已经是空的就继续，避免整次构建被打断。

@@ -10,7 +10,12 @@
 *.dex
 *.class
 *.idsig
-/libs/media3/
+/libs/media3/*
+!/libs/media3/jars/
+/libs/media3/jars/*
+# 应用自身的 HTTP 依赖只有这两份，跟着仓库走；播放器依赖仍由 FetchMedia3 现取
+!/libs/media3/jars/okhttp-3.12.13.jar
+!/libs/media3/jars/okio-1.17.5.jar
 
 # Local signing material & credentials (never publish)
 local.properties
