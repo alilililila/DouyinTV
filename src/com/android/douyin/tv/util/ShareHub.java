@@ -476,7 +476,10 @@ public final class ShareHub {
                 if (!isShareHost(url)) continue;
                 String id = idIn(url.getFile());
                 if (!id.isEmpty()) return id;
-                // 短链：让 OkHttp 跟完跳转，最终地址里带着 /video/<id>/，比自己逐跳读 Location 稳
+                // 只对 v.douyin.com 短链发请求：它必然重定向到视频页。
+                // 主播主页、直播页这类没有 id 的链接直接跳过，免得从落地页里抓到别人的作品投错
+                if (!"v.douyin.com".equalsIgnoreCase(url.getHost())) continue;
+                // 让 OkHttp 跟完跳转，最终地址里带着 /video/<id>/，比自己逐跳读 Location 稳
                 Http.Resp r = Http.get(link, null, null);
                 id = idIn(r.url == null ? "" : r.url);
                 if (!id.isEmpty()) return id;
