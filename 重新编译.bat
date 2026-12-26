@@ -6,5 +6,5 @@ set ANDROID_HOME=D:\Android\sdk
 echo 构建 Android 6.0 (API 23) 包：Media3 播放器 + R8 裁剪 + min-api 23...
 "D:\Android\git\bin\bash.exe" -lc "cd /d/douyin-tv && JAVAC_BIN=/d/Android/jdk8/jdk1.8.0_514/bin/javac.exe sh build.sh"
 echo.
-echo 产物: build\DouyinTV-26.12.26.apk（versionCode 2410）
+echo 产物: build\DouyinTV-26.12.26.apk（versionCode 2411）
 pause

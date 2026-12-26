@@ -17,6 +17,8 @@ final class UpdateChecker {
     private UpdateChecker() {}
 
     static final String REPO = "https://github.com/alilililila/DouyinTV";
+    /** 本分支的资产名标记：Release 里两个包靠它区分（…-api19.apk / …-api23.apk）。 */
+    private static final String ASSET_TAG = "api23";
     private static final String LATEST_API =
             "https://api.github.com/repos/alilililila/DouyinTV/releases/latest";
     private static final int CONNECT_TIMEOUT_MS = 4000, READ_TIMEOUT_MS = 6000;
@@ -71,24 +73,19 @@ final class UpdateChecker {
         }
     }
 
-    /** 取 Release 里的 APK 资产地址；优先本分支的 api23/6.0 包，没有则返回 null 交给浏览器兜底。 */
+    /** 取 Release 里本分支的 APK：资产名带 api19 / api23 区分，找不到就返回 null 让浏览器兜底。 */
     private static String apkAsset(JSONObject release) {
         try {
             JSONArray assets = release.optJSONArray("assets");
             if (assets == null) return null;
-            String first = null;
             for (int i = 0; i < assets.length(); i++) {
                 JSONObject a = assets.optJSONObject(i);
                 if (a == null) continue;
                 String name = a.optString("name", "").toLowerCase(Locale.US);
                 String u = a.optString("browser_download_url", "");
-                if (!name.endsWith(".apk") || !u.startsWith("https://")) continue;
-                // 同一次发布里 4.4 包（…android4.4 / …api19）和 6.0 包会一起传，只认本分支那一支
-                if (name.contains("api19") || name.contains("android4.4")) continue;
-                if (name.contains("api23") || name.contains("android6")) return u;
-                if (first == null) first = u;
+                if (name.endsWith(".apk") && name.contains(ASSET_TAG) && u.startsWith("https://")) return u;
             }
-            return first;
+            return null;
         } catch (Throwable e) {
             return null;
         }

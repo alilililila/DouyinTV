@@ -38,7 +38,7 @@ JAVAC_PLATFORM="${JAVAC_PLATFORM:-$SDK/platforms/android-23/android.jar}"
 # javac 用 JDK8：JDK17 会把 java.util.concurrent 的协变返回类型编成设备上没有的签名，运行期 NoSuchMethodError。
 JAVAC_BIN="${JAVAC_BIN:-$JDK/javac$EXE}"
 OUT="$ROOT/build"
-VERSION_CODE="${DOUYIN_VERSION_CODE:-2410}"
+VERSION_CODE="${DOUYIN_VERSION_CODE:-2411}"
 VERSION_NAME="${DOUYIN_VERSION_NAME:-26.12.26}"
 # 出变体包用：DOUYIN_PACKAGE=tv.danmaku.bili sh build.sh。默认正式包名。
 # 源码包路径与 R 类固定为 com.android.douyin.tv，manifest 里组件已写全限定名，改包名不影响它们。
