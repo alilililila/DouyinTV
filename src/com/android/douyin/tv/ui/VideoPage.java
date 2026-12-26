@@ -102,6 +102,8 @@ public class VideoPage extends FrameLayout {
     /** 首帧之后推迟多久再开滚动弹幕，避开起播时解码器/音频轨爬坡那一段。 */
     private static final long DANMAKU_START_DELAY_MS = 1200L;
     private static final long BUFFER_PROGRESS_MS = 1500L;
+    /** 音频输出上限：默认 2 声道会把 5.1 片源压成立体声，系统空间音频就没有声道可虚拟化。 */
+    private static final int AUDIO_MAX_CHANNELS = 6;
 
     public Aweme item;
     private final android.widget.ImageView coverView;
@@ -2073,7 +2075,7 @@ public class VideoPage extends FrameLayout {
                             : new int[]{androidx.media3.common.C.ENCODING_PCM_16BIT};
                     return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c)
                             .setAudioCapabilities(new androidx.media3.exoplayer.audio.AudioCapabilities(
-                                    encodings, 6))
+                                    encodings, AUDIO_MAX_CHANNELS))
                             .setEnableFloatOutput(floatOutput)
                             .setEnableAudioTrackPlaybackParams(playbackParams)
                             .build();
@@ -2113,6 +2115,8 @@ public class VideoPage extends FrameLayout {
             AudioAttributes audioAttributes = new AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                    // 显式声明「允许系统做空间化」：默认虽是 AUTO，但有的 OEM 只认应用明确表态
+                    .setSpatializationBehavior(C.SPATIALIZATION_BEHAVIOR_AUTO)
                     .build();
 
             final ExoPlayer exo = new ExoPlayer.Builder(getContext(), renderers)
@@ -2140,8 +2144,8 @@ public class VideoPage extends FrameLayout {
                         androidx.media3.common.Format format,
                         androidx.media3.exoplayer.DecoderReuseEvaluation reuse) {
                     // 空间音频是否有素材可虚拟化，全看这一行：单声道/立体声源系统不会处理
-                    Diag.i("player", "audio=" + format.channelCount + "ch/"
-                            + format.sampleRate + "Hz/" + format.sampleMimeType);
+                    Diag.i("player", "audio=" + format.channelCount + "ch/" + format.sampleRate
+                            + "Hz/out<=" + AUDIO_MAX_CHANNELS + "ch/" + format.sampleMimeType);
                 }
 
                 @Override public void onDroppedVideoFrames(EventTime eventTime, int droppedFrames, long elapsedMs) {
