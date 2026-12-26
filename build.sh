@@ -40,6 +40,9 @@ JAVAC_BIN="${JAVAC_BIN:-$JDK/javac$EXE}"
 OUT="$ROOT/build"
 VERSION_CODE="${DOUYIN_VERSION_CODE:-2399}"
 VERSION_NAME="${DOUYIN_VERSION_NAME:-26.12.26}"
+# 出变体包用：DOUYIN_PACKAGE=tv.danmaku.bili sh build.sh。默认正式包名。
+# 源码包路径与 R 类固定为 com.android.douyin.tv，manifest 里组件已写全限定名，改包名不影响它们。
+PACKAGE_NAME="${DOUYIN_PACKAGE:-com.android.douyin.tv}"
 DEPS="$ROOT/libs/media3"
 MIN_API=23
 
@@ -66,7 +69,9 @@ fi
     --version-code "$VERSION_CODE" \
     --version-name "$VERSION_NAME" \
     --replace-version \
+    --rename-manifest-package "$PACKAGE_NAME" \
     -R "$OUT/res.zip" \
+    --custom-package com.android.douyin.tv \
     --java "$OUT/gen" \
     --auto-add-overlay
 
