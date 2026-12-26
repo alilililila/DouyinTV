@@ -71,7 +71,7 @@
 | 项目 | 数值 |
 | --- | --- |
 | 当前版本 | `26.12.26` |
-| 内部版本号 | `2303` |
+| 内部版本号 | `2399` |
 | Android 包名 | `com.android.douyin.tv` |
 
 ---
@@ -117,10 +117,10 @@ JAVAC_PLATFORM=$ANDROID_SDK_ROOT/platforms/android-23/android.jar \
 
 Windows 直接双击 `重新编译.bat`（已按本机路径配好 SDK 与 JDK8）。
 
-**R8 保守裁剪试验包**：`重新编译-r8.bat`（对应 `build-r8.sh` + `tools/r8-keep.pro`）用 R8 替代 D8，
-把应用代码和依赖当一个整体做死代码裁剪，dex 约 10.4MB → 6.9MB、APK 约 4.4MB → 3.0MB。
-规则里 `-dontoptimize -dontobfuscate`：只删走不到的代码，不内联、不合并、不改名；Media3 与 androidx 整包保留。
-两者产出的包签名一致，可互相覆盖安装（R8 包 versionCode 2399）。
+**打包用 R8（默认）**：`build.sh` 里 R8 取代 D8，把应用代码和依赖当一个整体做可达性裁剪，
+dex 约 10.2MB → 6.9MB、APK 约 4.4MB → 3.0MB，冷启动少一次大 dex 的校验与映射。
+规则在 `tools/r8-keep.pro`，`-dontoptimize -dontobfuscate`：只删走不到的代码，不内联、不合并、不改名，
+崩溃堆栈仍带类名与行号；Media3 与 androidx 整包保留（AAR 的 consumer 规则我们拿不到）。
 
 > `JAVAC_BIN` 用 JDK 8 的 javac、`JAVAC_PLATFORM` 指到 `android-23/android.jar`，编译期就按 API 23 校验应用层 API。
 
@@ -129,7 +129,7 @@ Windows 直接双击 `重新编译.bat`（已按本机路径配好 SDK 与 JDK8�
 自定义版本号或签名密钥用环境变量覆盖：
 
 ```shell
-DOUYIN_VERSION_NAME=26.12.26 DOUYIN_VERSION_CODE=2303 sh build.sh
+DOUYIN_VERSION_NAME=26.12.26 DOUYIN_VERSION_CODE=2399 sh build.sh
 ```
 
 ---
