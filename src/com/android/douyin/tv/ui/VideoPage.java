@@ -2060,7 +2060,25 @@ public class VideoPage extends FrameLayout {
                 + " quality=" + App.get().store().quality());
 
         try {
-            DefaultRenderersFactory renderers = new DefaultRenderersFactory(getContext())
+            DefaultRenderersFactory renderers = new DefaultRenderersFactory(getContext()) {
+                /**
+                 * 音频不再压到 2 声道：系统空间音频只吃多声道素材，默认 2 声道上限会把 5.1 片源
+                 * 直接 downmix 成立体声，之后再开空间音频也没有可虚拟化的声道。
+                 */
+                @Override protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(
+                        android.content.Context c, boolean floatOutput, boolean playbackParams) {
+                    int[] encodings = floatOutput
+                            ? new int[]{androidx.media3.common.C.ENCODING_PCM_16BIT,
+                            androidx.media3.common.C.ENCODING_PCM_FLOAT}
+                            : new int[]{androidx.media3.common.C.ENCODING_PCM_16BIT};
+                    return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c)
+                            .setAudioCapabilities(new androidx.media3.exoplayer.audio.AudioCapabilities(
+                                    encodings, 6))
+                            .setEnableFloatOutput(floatOutput)
+                            .setEnableAudioTrackPlaybackParams(playbackParams)
+                            .build();
+                }
+            }
                     .setEnableDecoderFallback(true)
                     // 硬解优先：HEVC 4K 一旦落到软解就必然卡，这里把硬件解码器排到最前面（同上游）
                     .setMediaCodecSelector((mime, secure, tunnelingProhibited) -> {
@@ -2116,6 +2134,14 @@ public class VideoPage extends FrameLayout {
                     if (isSoftwareDecoder(decoderName)) {
                         Diag.w("player", "software-decoder " + decoderName);
                     }
+                }
+
+                @Override public void onAudioInputFormatChanged(EventTime eventTime,
+                        androidx.media3.common.Format format,
+                        androidx.media3.exoplayer.DecoderReuseEvaluation reuse) {
+                    // 空间音频是否有素材可虚拟化，全看这一行：单声道/立体声源系统不会处理
+                    Diag.i("player", "audio=" + format.channelCount + "ch/"
+                            + format.sampleRate + "Hz/" + format.sampleMimeType);
                 }
 
                 @Override public void onDroppedVideoFrames(EventTime eventTime, int droppedFrames, long elapsedMs) {
