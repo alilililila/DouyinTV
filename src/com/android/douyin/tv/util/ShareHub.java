@@ -360,10 +360,10 @@ public final class ShareHub {
                 + "<div class=\"tabs5\"><button class=\"tbtn\" onclick=\"tab(0)\">直播</button>"
                 + "<button class=\"tbtn\" onclick=\"tab(1)\">关注</button><button class=\"tbtn\" onclick=\"tab(2)\">推荐</button>"
                 + "<button class=\"tbtn\" onclick=\"tab(3)\">搜索</button><button class=\"tbtn\" onclick=\"tab(4)\">我的</button></div>"
-                + "<div class=\"mode-row\"><span class=\"mode-lbl\" id=\"mode-lbl\">手势触控板 · 滑动切视频 / 进度</span>"
+                + "<div class=\"mode-row\"><span class=\"mode-lbl\" id=\"mode-lbl\">手势触控板 · 上下左右滑动</span>"
                 + "<button class=\"mode-sw\" id=\"mode-sw\" onclick=\"togglePad()\">切换方向键</button></div>"
                 + "<div class=\"pad\" id=\"pad\"><div class=\"pad-icon\">✦</div><div class=\"pad-tip\">"
-                + "上滑 / 下滑 · 切换视频<br>左滑 / 右滑 · 快退 / 快进 10 秒<br>单击暂停 · 双击点赞</div></div>"
+                + "上滑 · 上一条<br>下滑 · 下一条<br>左滑 / 右滑 · 快退 / 快进 10 秒<br>单击暂停 · 双击点赞</div></div>"
                 + "<div class=\"dpad\" id=\"dpad\">"
                 + "<button class=\"dkey empty\"></button><button class=\"dkey\" onclick=\"k('up')\">▲</button><button class=\"dkey empty\"></button>"
                 + "<button class=\"dkey\" onclick=\"k('left')\">◀</button><button class=\"dkey ok\" onclick=\"k('ok')\">确认</button><button class=\"dkey\" onclick=\"k('right')\">▶</button>"
@@ -403,7 +403,7 @@ public final class ShareHub {
                 + "document.getElementById('pad').style.display=padMode==='touch'?'flex':'none';"
                 + "document.getElementById('dpad').style.display=padMode==='dpad'?'grid':'none';"
                 + "document.getElementById('mode-sw').textContent=padMode==='touch'?'切换方向键':'切换触控板';"
-                + "document.getElementById('mode-lbl').textContent=padMode==='touch'?'手势触控板 · 滑动切视频 / 进度':'传统方向键 · 精准菜单控制';}"
+                + "document.getElementById('mode-lbl').textContent=padMode==='touch'?'手势触控板 · 上下左右滑动':'传统方向键 · 精准菜单控制';}"
                 + "function castNow(){var tx=document.getElementById('ctext').value.trim(),fr=document.getElementById('cfrom').value.trim();"
                 + "if(!tx){msg('m-cast',false,'请先粘贴分享内容');return;}msg('m-cast',true,'正在解析并打开…');"
                 + "fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},"
@@ -431,7 +431,7 @@ public final class ShareHub {
                 + "var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy,dt=Date.now()-st;"
                 + "if(Math.abs(dx)<18&&Math.abs(dy)<18&&dt<260){var now=Date.now();"
                 + "if(now-last<300){last=0;k('like');}else{last=now;setTimeout(function(){if(last===now)k('ok');},310);}return;}"
-                + "if(Math.abs(dy)>Math.abs(dx))k(dy<0?'down':'up');else k(dx>0?'right':'left');},{passive:true});})();"
+                + "if(Math.abs(dy)>Math.abs(dx))k(dy<0?'up':'down');else k(dx>0?'right':'left');},{passive:true});})();"
                 + "document.getElementById('sq').addEventListener('keydown',function(e){if(e.key==='Enter')searchNow();});"
                 + "var nb=document.querySelectorAll('.nav button');"
                 + "for(var i=0;i<nb.length;i++){nb[i].onclick=function(){showTab(this.getAttribute('data-t'));};}"
@@ -465,26 +465,35 @@ public final class ShareHub {
 
     private static String awemeIdFrom(String text) {
         if (text == null) return "";
-        if (text.trim().matches("\\d{6,22}")) return text.trim();
+        String t = text.trim();
+        if (t.matches("\\d{6,22}")) return t;
         java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("https?://[^\\s<>，。！？]+").matcher(text);
+                .compile("https?://[^\\s<>，。！？]+").matcher(t);
         while (m.find()) {
+            String link = m.group();
             try {
-                URL url = new URL(m.group());
-                for (int i = 0; i < 5 && isShareHost(url); i++) {
-                    String id = idIn(url.getFile());
-                    if (!id.isEmpty()) return id;
-                    if (!"v.douyin.com".equalsIgnoreCase(url.getHost())) break;
-                    Http.Resp r = Http.getNoRedirect(url.toString(), null, null);
-                    String location = r.header("Location");
-                    if (location == null || r.status < 300 || r.status >= 400) break;
-                    url = new URL(url, location);
+                URL url = new URL(link);
+                if (!isShareHost(url)) continue;
+                String id = idIn(url.getFile());
+                if (!id.isEmpty()) return id;
+                // 短链：让 OkHttp 跟完跳转，最终地址里带着 /video/<id>/，比自己逐跳读 Location 稳
+                Http.Resp r = Http.get(link, null, null);
+                id = idIn(r.url == null ? "" : r.url);
+                if (!id.isEmpty()) return id;
+                // 个别分享页直接回落地页 HTML，正文里再抓一次
+                if (r.text != null) {
+                    java.util.regex.Matcher p = PAGE_ID.matcher(r.text);
+                    if (p.find()) return p.group(1);
                 }
             } catch (Exception ignored) {
             }
         }
         return "";
     }
+
+    /** 落地页 HTML 内联 JSON 里的视频 id。 */
+    private static final java.util.regex.Pattern PAGE_ID =
+            java.util.regex.Pattern.compile("\"aweme_id\"\\s*:\\s*\"(\\d{6,22})\"");
 
     private static boolean isShareHost(URL url) {
         if (!"https".equals(url.getProtocol()) || url.getUserInfo() != null
