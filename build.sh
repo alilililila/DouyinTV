@@ -39,7 +39,7 @@ BOOTARG=""
 if [ -n "${JAVAC_BOOT:-}" ]; then BOOTARG="-bootclasspath $(wpath "$JAVAC_BOOT")"; fi
 OUT="$ROOT/build"
 VERSION_CODE="${DOUYIN_VERSION_CODE:-1243}"
-VERSION_NAME="${DOUYIN_VERSION_NAME:-26.12.26-r8}"
+VERSION_NAME="${DOUYIN_VERSION_NAME:-26.12.26}"
 # 本仓库是 api19 主线：默认走 libs/exo2 兼容层 + min-api 19。
 # 想按上游 Media3 / API 23 构建：EXO_DIR=libs/media3 EXO_FETCHER=FetchMedia3 MIN_API=23。
 EXO_DIR="${EXO_DIR:-$ROOT/libs/exo2}"
