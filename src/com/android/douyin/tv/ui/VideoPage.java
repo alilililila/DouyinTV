@@ -811,11 +811,6 @@ public class VideoPage extends FrameLayout {
         if (!restored) openCreatorPanel();
     }
 
-    /** 点了面板里的作品，要立刻进全屏：面板不播滑出动画，画面当场复位。 */
-    private void closeCreatorPanelNow() {
-        if (creatorPanel != null) creatorPanel.closeNow();
-    }
-
     /** 面板当场收起：不播滑出动画，位置/画面一并复位。 */
     private void hidePanelNow(View panel) {
         if (panel == null) return;
@@ -1090,11 +1085,6 @@ public class VideoPage extends FrameLayout {
             col.addView(sub, Ui.lp(-1, -2));
         }
         return col;
-    }
-
-    private static float density(Context c) {
-        float d = c.getResources().getDisplayMetrics().density;
-        return d <= 0f ? 1f : d;
     }
 
     /** 评论首屏缓 60 秒、最多 6 条视频：只为了反复开关同一个面板不重复请求，不做大池子。 */

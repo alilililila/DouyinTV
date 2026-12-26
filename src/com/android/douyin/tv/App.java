@@ -134,9 +134,8 @@ public class App extends Application {
         super.onTrimMemory(level);
         // 只是切到后台：用户随时会回来，清了反而要重新下封面
         if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) return;
-        // CRITICAL(15) 和 BACKGROUND(40) 不是同一个数量级，分开判
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
-                || level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+        // CRITICAL(15) 比 BACKGROUND(40) 轻，>=CRITICAL 已经覆盖更严重的档位，一个判断就够
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
             Images.clear();
             VideoCache.cancelPreload();
         } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
