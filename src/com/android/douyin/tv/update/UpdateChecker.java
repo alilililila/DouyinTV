@@ -80,10 +80,10 @@ final class UpdateChecker {
             for (int i = 0; i < assets.length(); i++) {
                 JSONObject a = assets.optJSONObject(i);
                 if (a == null) continue;
-                String name = a.optString("name", "");
+                String name = a.optString("name", "").toLowerCase(Locale.US);
                 String u = a.optString("browser_download_url", "");
-                if (!name.toLowerCase(Locale.US).endsWith(".apk") || !u.startsWith("https://")) continue;
-                // 同一份 Release 里既有 4.4 包又有 6.0 包，别给 6.0 用户推 4.4 的包
+                if (!name.endsWith(".apk") || !u.startsWith("https://")) continue;
+                // 同一次发布里 4.4 包（…android4.4 / …api19）和 6.0 包会一起传，只认本分支那一支
                 if (name.contains("api19") || name.contains("android4.4")) continue;
                 if (name.contains("api23") || name.contains("android6")) return u;
                 if (first == null) first = u;
