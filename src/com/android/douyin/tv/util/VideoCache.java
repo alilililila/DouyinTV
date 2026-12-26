@@ -62,7 +62,10 @@ public final class VideoCache {
                 return t;
             });
     private static final AtomicInteger SEQ = new AtomicInteger();
-    private static final java.util.concurrent.ConcurrentHashMap<String, CacheWriter> ACTIVE_WRITERS = new java.util.concurrent.ConcurrentHashMap<>();
+    // 类型必须写成 ConcurrentMap：用 android-35 的 android.jar 编译时，
+    // ConcurrentHashMap.keySet() 的返回类型是 KeySetView（API 24 才有），
+    // 到 Android 6 上会 NoSuchMethodError；走 Map 接口则生成 Set 描述符，各版本一致
+    private static final java.util.concurrent.ConcurrentMap<String, CacheWriter> ACTIVE_WRITERS = new java.util.concurrent.ConcurrentHashMap<>();
 
     private VideoCache() {}
 
