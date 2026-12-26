@@ -2140,14 +2140,6 @@ public class VideoPage extends FrameLayout {
                     }
                 }
 
-                @Override public void onAudioInputFormatChanged(EventTime eventTime,
-                        androidx.media3.common.Format format,
-                        androidx.media3.exoplayer.DecoderReuseEvaluation reuse) {
-                    // 空间音频是否有素材可虚拟化，全看这一行：单声道/立体声源系统不会处理
-                    Diag.i("player", "audio=" + format.channelCount + "ch/" + format.sampleRate
-                            + "Hz/out<=" + AUDIO_MAX_CHANNELS + "ch/" + format.sampleMimeType);
-                }
-
                 @Override public void onDroppedVideoFrames(EventTime eventTime, int droppedFrames, long elapsedMs) {
                     if (droppedFrames >= 5) {
                         Diag.w("player", "dropped-frames=" + droppedFrames + " elapsed=" + elapsedMs + "ms");
