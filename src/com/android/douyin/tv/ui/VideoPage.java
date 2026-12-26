@@ -100,7 +100,7 @@ public class VideoPage extends FrameLayout {
     }
     /** 首帧之后推迟多久再开滚动弹幕，避开起播时解码器/音频轨爬坡那一段。 */
     private static final long DANMAKU_START_DELAY_MS = 1200L;
-    private static final long BUFFER_PROGRESS_BYTES = 128L * 1024L;
+    private static final long BUFFER_PROGRESS_MS = 1500L;
 
     /** 双解码器预热自适应开关：若老电视仅支持单路硬解导致后台预热失败，自动降级为仅磁盘缓存预载。 */
     private static boolean standbyDecoderAllowed = true;
@@ -304,7 +304,7 @@ public class VideoPage extends FrameLayout {
         if (prepared) return; // READY 后交给首帧 watchdog
         long now = SystemClock.elapsedRealtime();
         long buffered = safeBufferedPosition(player);
-        boolean progressing = buffered >= lastBufferedPosition + BUFFER_PROGRESS_BYTES;
+        boolean progressing = buffered >= lastBufferedPosition + BUFFER_PROGRESS_MS;
         if (progressing && now - attemptStarted < STARTUP_MAX_WAIT_MS) {
             lastBufferedPosition = buffered;
             scheduleStartupWatchdog(STARTUP_WATCHDOG_MS);
@@ -318,7 +318,7 @@ public class VideoPage extends FrameLayout {
         if (player == null || !wantPlay || released || standbyMode || failed) return;
         if (player.getPlaybackState() != Player.STATE_BUFFERING) return;
         long buffered = safeBufferedPosition(player);
-        if (buffered >= rebufferStartPosition + BUFFER_PROGRESS_BYTES) {
+        if (buffered >= rebufferStartPosition + BUFFER_PROGRESS_MS) {
             rebufferStartPosition = buffered;
             scheduleRebufferWatchdog();
             return;

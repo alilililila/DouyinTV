@@ -80,6 +80,8 @@ public final class DouyinEmoji {
         put("猪猪", "🐷"); put("赞同", "👍"); put("柴犬", "🐶");
         put("九转大肠", android.os.Build.VERSION.SDK_INT >= 24 ? "🥘" : "🍲");
         put("隐身", android.os.Build.VERSION.SDK_INT >= 31 ? "🫥" : "🙈");
+        // 🤯 是 Unicode 10 / Android 9 才有；老系统退回 😵（同样是"脑子烧了/宕了"的意思）
+        put("宕机", android.os.Build.VERSION.SDK_INT >= 28 ? "🤯" : "😵");
         put("红脸", "😳"); put("派对", "🎉"); put("不看", "🙈"); put("囧", "🙄"); put("斜眼", "😒");
         put("左哼哼", "😤"); put("右哼哼", "😤"); put("石化", "😰"); put("听歌", "🎧");
         put("强壮", "💪"); put("碰拳", "🤛"); put("熊吉", "🐻"); put("吐彩虹", "🌈");
