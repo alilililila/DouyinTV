@@ -906,8 +906,6 @@ public class FeedView extends FrameLayout {
         // 有硬件层参与时直接切，别出现「画面不动、封面在滑」的脱节（触摸机不用硬件层，不受影响）
         final boolean hardwareSurface = oldPage.usesHardwareSurface() || targetPage.usesHardwareSurface();
         if (dir == 0 || !isShown() || hardwareSurface) {
-            oldPage.releasePlayer();
-            oldPage.setVisibility(GONE);
             oldPage.setTranslationY(0f);
             slotIndex[oldSlot] = -1;
             targetPage.setTranslationY(0f);
@@ -917,23 +915,18 @@ public class FeedView extends FrameLayout {
             return;
         }
 
-        final boolean animateOld = oldPage.getVisibility() == VISIBLE;
+        // 旧页在上面已经释放并隐藏，这里只让新页滑入
         android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
         anim.setDuration(200);
         anim.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f));
         anim.addUpdateListener(a -> {
             float f = (Float) a.getAnimatedValue();
-            float inY = offset * (1f - f);
-            targetPage.setTranslationY(inY);
-            if (animateOld) oldPage.setTranslationY(inY - offset);
+            targetPage.setTranslationY(offset * (1f - f));
         });
         anim.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator animation) {
                 if (slideAnimator == animation) slideAnimator = null;
                 targetPage.setTranslationY(0f);
-                oldPage.releasePlayer();
-                oldPage.setVisibility(GONE);
-                oldPage.setTranslationY(0f);
                 slotIndex[oldSlot] = -1;
                 transitioning = false;
                 if (token == switchToken && App.get().store().preload() && index + 1 < items.size()) {

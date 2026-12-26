@@ -2079,7 +2079,7 @@ public class VideoPage extends FrameLayout {
             // 4K 码率是 1080P 的四倍，沿用 25s 开画门槛会让起播等十几秒：单独一套更短更快的时间档
             final boolean fourK = is4kSource();
             DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                    // 老盒子起播时解码器/音频轨还在爬坡：低端机把开画门槛加到 2.5s，
+                    // 老盒子起播时解码器/音频轨还在爬坡：低端机把开画门槛放宽到 2s，
                     // 缓冲中断后要攒到 4s 才续播，免得刚续上又断，来回抖。
                     .setBufferDurationsMs(
                             fourK ? 4000 : 25000,
