@@ -32,6 +32,9 @@ public class DanmakuView extends View {
         float width;
         int lane;
         boolean mine;
+        /** 预渲染好的一行（描边+填充画在一起），屏上每帧只贴图。 */
+        android.graphics.Bitmap bmp;
+        int pad;
     }
 
     private final List<Item> items = new ArrayList<>();
@@ -70,11 +73,12 @@ public class DanmakuView extends View {
 
     public void applySettings() {
         boolean emoji = store().danmakuEmoji();
-        if (emoji != emojiOn) {
+        float px = Ui.dp(getContext(), SIZES[sizeIndex()]);
+        // 表情开关或字号变了，已经预渲染的旧图作废，清掉重来
+        if (emoji != emojiOn || px != fill.getTextSize()) {
             emojiOn = emoji;
             clear();
         }
-        float px = Ui.dp(getContext(), SIZES[sizeIndex()]);
         fill.setTextSize(px);
         stroke.setTextSize(px);
         stroke.setStrokeWidth(Math.max(2f, px / 9f));
@@ -98,9 +102,17 @@ public class DanmakuView extends View {
     }
 
     public void clear() {
+        for (Item it : items) release(it);
         items.clear();
         lastFrame = 0;
         invalidate();
+    }
+
+    private static void release(Item it) {
+        if (it.bmp != null) {
+            it.bmp.recycle();
+            it.bmp = null;
+        }
     }
 
     public void setSpeedBoost(float value) {
@@ -189,8 +201,33 @@ public class DanmakuView extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        for (Item it : items) release(it);
         items.clear();
         lastFrame = 0;
+    }
+
+    /**
+     * 把一条弹幕先画进 Bitmap：描边文字每帧现画要现光栅化字形，老电视上几十条就掉帧，
+     * 预渲染之后屏幕上只剩平移贴图。
+     */
+    private void render(Item it) {
+        int pad = (int) Math.ceil(stroke.getStrokeWidth()) + 1;
+        int bw = (int) Math.ceil(it.width) + pad * 2;
+        int bh = (int) Math.ceil(fontMetrics.descent - fontMetrics.ascent) + pad * 2;
+        if (bw <= 0 || bh <= 0) return;
+        try {
+            android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(
+                    bw, bh, android.graphics.Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(bmp);
+            float base = pad - fontMetrics.ascent;
+            cv.drawText(it.text, pad, base, stroke);
+            if (it.mine) fill.setColor(0xFF7CF29C);
+            cv.drawText(it.text, pad, base, fill);
+            fill.setColor(0xFFFFFFFF);
+            it.bmp = bmp;
+            it.pad = pad;
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Adds one line; dropped when every lane is still busy (better sparse than crowded). */
@@ -220,6 +257,7 @@ public class DanmakuView extends View {
         it.x = w0;
         it.lane = chosen;
         it.mine = mine;
+        render(it);
         items.add(it);
         lastFrame = 0;
         postInvalidateOnAnimation();
@@ -237,20 +275,26 @@ public class DanmakuView extends View {
         float top = topInsetPx;
         float ascent = fontMetrics.ascent;
         float textOffset = (line - (fontMetrics.descent - ascent)) / 2 - ascent;
-        boolean mine = false;
-        fill.setColor(0xFFFFFFFF);
         for (Iterator<Item> i = items.iterator(); i.hasNext(); ) {
             Item it = i.next();
             it.x -= dt * pxPerMs;
-            if (it.x + it.width < 0) { i.remove(); continue; }
-            float y = top + it.lane * line + textOffset;
-            canvas.drawText(it.text, it.x, y, stroke);
-            if (it.mine != mine) {
-                mine = it.mine;
-                fill.setColor(mine ? 0xFF7CF29C : 0xFFFFFFFF);
+            if (it.x + it.width < 0) {
+                release(it);
+                i.remove();
+                continue;
             }
-            canvas.drawText(it.text, it.x, y, fill);
+            float y = top + it.lane * line + textOffset;
+            if (it.bmp != null) {
+                canvas.drawBitmap(it.bmp, it.x - it.pad, y - it.pad + ascent, null);
+            } else {
+                canvas.drawText(it.text, it.x, y, fill);
+            }
         }
-        if (!items.isEmpty() && !paused && isShown()) postInvalidateDelayed(Ui.lowEnd() ? 40 : 32);
+        if (!items.isEmpty() && !paused && isShown()) {
+            // 只重画弹幕占的那几条道，不带着整屏一起刷
+            int bottom = (int) (top + lanes() * line) + 2;
+            postInvalidateDelayed(Ui.lowEnd() ? 40 : 32, 0,
+                    Math.max(0, (int) top), getWidth(), Math.min(getHeight(), bottom));
+        }
     }
 }

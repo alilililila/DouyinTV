@@ -1270,12 +1270,12 @@ public class VideoPage extends FrameLayout {
         if (foot.getChildCount() > 0) clp.leftMargin = Ui.dp(c, 18);
         foot.addView(collapse, clp);
         t.replyViews.add(collapse);
-        // 和上面评论行里的「展开 N 条回复」左对齐（评论行 10 + 头像 36 + 间距 10）
+        // 回复区整体比一级评论内缩一点，拉开层级即可，别缩得太靠右
         LinearLayout.LayoutParams flp = Ui.lp(-1, -2);
-        flp.leftMargin = Ui.dp(c, 28);
+        flp.leftMargin = Ui.dp(c, 14);
         col.addView(foot, flp);
         LinearLayout.LayoutParams cp = Ui.lp(-1, -2);
-        cp.leftMargin = Ui.dp(c, 28);
+        cp.leftMargin = Ui.dp(c, 14);
         t.repliesCol.addView(col, cp);
     }
 
