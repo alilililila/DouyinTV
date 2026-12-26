@@ -20,7 +20,27 @@ import com.android.douyin.tv.util.Theme;
 
 /** Standalone phone relay screen. */
 public class ShareActivity extends Activity {
+    /** 正在前台的这一页：手机遥控的「返回」要能把它关掉，否则只能拿遥控器退。 */
+    private static ShareActivity current;
     private TextView doneButton;
+
+    /** 手机端按了返回且这页正好在前台：直接关掉，返回是否真的处理了。 */
+    static boolean closeIfShowing() {
+        ShareActivity a = current;
+        if (a == null || a.isFinishing()) return false;
+        a.finish();
+        return true;
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        current = this;
+    }
+
+    @Override protected void onPause() {
+        if (current == this) current = null;
+        super.onPause();
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,6 +68,9 @@ public class ShareActivity extends Activity {
 
         LinearLayout left = Ui.column(this);
         left.setPadding(0, 0, Ui.dp(this, 24), 0);
+        TextView word = Ui.wordmark(this, 15);
+        word.setPadding(0, 0, 0, Ui.dp(this, 8));
+        left.addView(word);
         TextView title = Ui.bold(this, "手机发送到电视", 28, Ui.TEXT);
         left.addView(title);
 
