@@ -357,11 +357,6 @@ public final class Store {
         return prefs.getBoolean("preload", true);
     }
 
-    /** 双播放器首帧预热。会额外占用一路硬解，默认关闭，仅确认设备支持多路硬解时开启。 */
-    public boolean standbyPreload() {
-        return prefs.getBoolean("standby_preload", false);
-    }
-
     /** 视频卡片尺寸档位：0 最小 / 1 小 / 2 中 / 3 大 / 4 最大。 */
     /** 界面字号档位：0 小 / 1 标准 / 2 大 / 3 特大 / 4 超大；默认 2（比旧默认大一档）。 */
     public int textScaleIndex() {

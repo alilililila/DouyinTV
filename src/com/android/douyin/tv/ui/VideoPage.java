@@ -101,21 +101,7 @@ public class VideoPage extends FrameLayout {
     }
     /** 首帧之后推迟多久再开滚动弹幕，避开起播时解码器/音频轨爬坡那一段。 */
     private static final long DANMAKU_START_DELAY_MS = 1200L;
-    private static final long BUFFER_PROGRESS_BYTES = 128L * 1024L;
-
-    /** 双解码器预热自适应开关：若老电视仅支持单路硬解导致后台预热失败，自动降级为仅磁盘缓存预载。 */
-    private static boolean standbyDecoderAllowed = true;
-    private static int standbyDecoderErrors = 0;
-
-    /** 双播放器预热会抢硬解：默认只在设置项显式开启时才用，低端机一律不用。 */
-    public static boolean canUseStandbyDecoder() {
-        if (!standbyDecoderAllowed || Ui.lowEnd()) return false;
-        try {
-            return App.get() != null && App.get().store().standbyPreload();
-        } catch (Throwable t) {
-            return false;
-        }
-    }
+    private static final long BUFFER_PROGRESS_MS = 1500L;
 
     public Aweme item;
     private final android.widget.ImageView coverView;
@@ -236,7 +222,6 @@ public class VideoPage extends FrameLayout {
     private boolean failed;
     private boolean wantPlay;
     private boolean userPaused;
-    private boolean standbyMode;
     private boolean detailRefreshed;
     private long itemGeneration;
     /** 播放地址预探测的代次：快速滑动时用来丢弃过期结果。 */
@@ -286,15 +271,15 @@ public class VideoPage extends FrameLayout {
     }
 
     private void scheduleLoadingSpinner() {
-        if (released || standbyMode || !wantPlay || failed
-                || spinnerScheduled || spinner.getVisibility() == VISIBLE) return;
+        if (released || !wantPlay || failed || spinnerScheduled
+                || spinner.getVisibility() == VISIBLE) return;
         spinnerScheduled = true;
         handler.postDelayed(delayedSpinner, LONG_LOADING_DELAY_MS);
     }
 
     private void showDelayedSpinner() {
         spinnerScheduled = false;
-        if (released || standbyMode || !wantPlay || failed) return;
+        if (released || !wantPlay || failed) return;
         if (!renderedFirstFrame || (player != null && player.getPlaybackState() == Player.STATE_BUFFERING)) {
             spinner.setVisibility(VISIBLE);
         }
@@ -307,11 +292,11 @@ public class VideoPage extends FrameLayout {
     }
 
     private final Runnable startupTimeout = () -> {
-        if (player == null || released || standbyMode || !wantPlay || failed) return;
+        if (player == null || released || !wantPlay || failed) return;
         if (prepared) return; // READY 后交给首帧 watchdog
         long now = SystemClock.elapsedRealtime();
         long buffered = safeBufferedPosition(player);
-        boolean progressing = buffered >= lastBufferedPosition + BUFFER_PROGRESS_BYTES;
+        boolean progressing = buffered >= lastBufferedPosition + BUFFER_PROGRESS_MS;
         if (progressing && now - attemptStarted < STARTUP_MAX_WAIT_MS) {
             lastBufferedPosition = buffered;
             scheduleStartupWatchdog(STARTUP_WATCHDOG_MS);
@@ -322,10 +307,10 @@ public class VideoPage extends FrameLayout {
         tryNextUrl();
     };
     private final Runnable bufferTimeout = () -> {
-        if (player == null || !wantPlay || released || standbyMode || failed) return;
+        if (player == null || !wantPlay || released || failed) return;
         if (player.getPlaybackState() != Player.STATE_BUFFERING) return;
         long buffered = safeBufferedPosition(player);
-        if (buffered >= rebufferStartPosition + BUFFER_PROGRESS_BYTES) {
+        if (buffered >= rebufferStartPosition + BUFFER_PROGRESS_MS) {
             rebufferStartPosition = buffered;
             scheduleRebufferWatchdog();
             return;
@@ -335,7 +320,7 @@ public class VideoPage extends FrameLayout {
         tryNextUrl();
     };
     private final Runnable firstFrameTimeout = () -> {
-        if (player == null || released || standbyMode || !wantPlay || renderedFirstFrame || failed) return;
+        if (player == null || released || !wantPlay || renderedFirstFrame || failed) return;
         int state = player.getPlaybackState();
         if (state != Player.STATE_READY && state != Player.STATE_BUFFERING) return;
         Diag.w("player", "first-frame-watchdog state=" + state
@@ -356,7 +341,7 @@ public class VideoPage extends FrameLayout {
 
     private void scheduleFirstFrameWatchdog() {
         handler.removeCallbacks(firstFrameTimeout);
-        if (released || standbyMode || !wantPlay || renderedFirstFrame || failed) return;
+        if (released || !wantPlay || renderedFirstFrame || failed) return;
         handler.postDelayed(firstFrameTimeout, firstFrameWatchdogMs());
     }
 
@@ -1826,7 +1811,6 @@ public class VideoPage extends FrameLayout {
         errorBox.setVisibility(GONE);
         hideLoadingSpinner();
         detailRefreshed = false;
-        standbyMode = false;
         urlIndex = 0;
         if (wantPlay) scheduleLoadingSpinner();
         openUrl();
@@ -1906,7 +1890,6 @@ public class VideoPage extends FrameLayout {
         videoH = a == null ? 0 : a.videoHeight;
         wantPlay = autoPlay;
         userPaused = false;
-        standbyMode = false;
         auto4kDowngraded = false;
         playbackRebuffers = 0;
         lastTickSec = -1;
@@ -2062,27 +2045,6 @@ public class VideoPage extends FrameLayout {
         probeThenOpen(itemGeneration);
     }
 
-    /** 后台预热下一条视频的首帧与缓冲，切入时直接起播实现无感切换。 */
-    public synchronized void prepareStandby() {
-        // 4K 不预热：很多盒子只支持单路 4K 硬解，后台再开一路会把正在播的那路也拖到掉帧
-        if (released || !canUseStandbyDecoder() || is4kSource() || item == null || player != null || failed) return;
-        if (urls.isEmpty()) urls = item.playCandidates(App.get().store().quality());
-        if (urls.isEmpty()) return;
-        if (urls.size() > 1) urls = PlayRoute.sort(urls);
-        standbyMode = true;
-        wantPlay = false;
-        urlIndex = 0;
-        openUrl();
-    }
-
-    public void setStandby(boolean value) {
-        if (value) {
-            standbyMode = false;
-            hideLoadingSpinner();
-            releasePlayer();
-        }
-    }
-
     private synchronized void openUrl() {
         if (item == null || urlIndex >= urls.size() || released) return;
         final String url = urls.get(urlIndex);
@@ -2094,7 +2056,7 @@ public class VideoPage extends FrameLayout {
         rebufferStartPosition = 0;
         playbackRebuffers = 0;
         Diag.i("player", "open idx=" + urlIndex + "/" + urls.size()
-                + " host=" + Diag.host(url) + " standby=" + standbyMode
+                + " host=" + Diag.host(url)
                 + " quality=" + App.get().store().quality());
 
         try {
@@ -2139,11 +2101,11 @@ public class VideoPage extends FrameLayout {
                     .setMediaSourceFactory(new DefaultMediaSourceFactory(VideoCache.dataSourceFactory(getContext()))
                             .setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(2)))
                     .setLoadControl(loadControl)
-                    .setAudioAttributes(audioAttributes, !standbyMode)
+                    .setAudioAttributes(audioAttributes, true)
                     .build();
             player = exo;
             attachVideoSurface(exo);
-            exo.setVolume(standbyMode ? 0f : 1f);
+            exo.setVolume(1f);
             exo.setRepeatMode(App.get().store().autoNext() ? Player.REPEAT_MODE_OFF : Player.REPEAT_MODE_ONE);
             exo.setPlaybackSpeed(SPEEDS[speedIndex()]);
             exo.addAnalyticsListener(new AnalyticsListener() {
@@ -2152,8 +2114,7 @@ public class VideoPage extends FrameLayout {
                                                                 long initializationDurationMs) {
                     Diag.i("player", "decoder=" + decoderName);
                     if (isSoftwareDecoder(decoderName)) {
-                        standbyDecoderAllowed = false;
-                        Diag.w("player", "software-decoder " + decoderName + " -> standby disabled");
+                        Diag.w("player", "software-decoder " + decoderName);
                     }
                 }
 
@@ -2162,7 +2123,7 @@ public class VideoPage extends FrameLayout {
                         Diag.w("player", "dropped-frames=" + droppedFrames + " elapsed=" + elapsedMs + "ms");
                     }
                     // 自动档播 4K 时，短时间大量掉帧说明这台机器扛不住：本次会话改为 1080P
-                    if (!standbyMode && wantPlay && droppedFrames >= 25 && !auto4kDowngraded
+                    if (wantPlay && droppedFrames >= 25 && !auto4kDowngraded
                             && "auto".equals(App.get().store().quality()) && playing4k()) {
                         auto4kDowngraded = true;
                         Aweme.markAuto4kCongested();
@@ -2176,7 +2137,7 @@ public class VideoPage extends FrameLayout {
             exo.addListener(new Player.Listener() {
                 @Override public void onPlaybackStateChanged(int playbackState) {
                     if (player != exo || released) return;
-                    if (playbackState == Player.STATE_BUFFERING && wantPlay && !standbyMode) {
+                    if (playbackState == Player.STATE_BUFFERING && wantPlay) {
                         if (prepared && renderedFirstFrame) {
                             // 只是让预载让路几秒，别整队取消：取消了排队里的下一条就白垫了
                             VideoCache.holdPreload(6000L);
@@ -2206,19 +2167,19 @@ public class VideoPage extends FrameLayout {
                         handler.removeCallbacks(bufferTimeout);
                         Diag.i("player", "state=ready elapsed=" + (SystemClock.elapsedRealtime() - attemptStarted)
                                 + " idx=" + urlIndex + " frame=" + renderedFirstFrame);
-                        if (!standbyMode && wantPlay && !renderedFirstFrame) scheduleFirstFrameWatchdog();
-                        if (renderedFirstFrame && !standbyMode) hideLoadingSpinner();
+                        if (wantPlay && !renderedFirstFrame) scheduleFirstFrameWatchdog();
+                        if (renderedFirstFrame) hideLoadingSpinner();
                         applyVideoSize(exo.getVideoSize());
-                        if (!standbyMode && restorePosition > 0) {
+                        if (restorePosition > 0) {
                             long target = restorePosition;
                             restorePosition = 0;
                             exo.seekTo(target);
                         }
-                        if (!standbyMode && exo.isPlaying()) startTicker();
+                        if (exo.isPlaying()) startTicker();
                     } else if (playbackState == Player.STATE_ENDED) {
                         stopTicker();
                         Diag.i("player", "state=ended idx=" + urlIndex);
-                        if (!standbyMode && wantPlay && App.get().store().autoNext() && ended != null) {
+                        if (wantPlay && App.get().store().autoNext() && ended != null) {
                             ended.run();
                         }
                     }
@@ -2226,7 +2187,7 @@ public class VideoPage extends FrameLayout {
 
                 @Override public void onIsPlayingChanged(boolean isPlaying) {
                     if (player != exo || released) return;
-                    if (isPlaying && !standbyMode) {
+                    if (isPlaying) {
                         if (renderedFirstFrame) hideLoadingSpinner();
                         startTicker();
                     } else {
@@ -2254,16 +2215,10 @@ public class VideoPage extends FrameLayout {
                     handler.removeCallbacks(firstFrameTimeout);
                     hideCoverMask();
                     long firstFrameMs = SystemClock.elapsedRealtime() - attemptStarted;
-                    if (!standbyMode) {
-                        // 成功路径写回记忆；明显偏慢的样本按失败处理，下次重新探测。
-                        if (firstFrameMs <= 2200L) PlayRoute.recordSuccess(currentUrl(), firstFrameMs);
-                        else PlayRoute.recordFailure(currentUrl());
-                        Diag.i("player", "first-frame elapsed=" + firstFrameMs + " idx=" + urlIndex);
-                    }
-                    if (standbyMode) {
-                        standbyDecoderErrors = 0;
-                        return;
-                    }
+                    // 成功路径写回记忆；明显偏慢的样本按失败处理，下次重新探测。
+                    if (firstFrameMs <= 2200L) PlayRoute.recordSuccess(currentUrl(), firstFrameMs);
+                    else PlayRoute.recordFailure(currentUrl());
+                    Diag.i("player", "first-frame elapsed=" + firstFrameMs + " idx=" + urlIndex);
                     hideLoadingSpinner();
                     maybeLoadDanmaku();
                     if (actions != null) actions.onVideoPlaying();
@@ -2271,21 +2226,14 @@ public class VideoPage extends FrameLayout {
 
                 @Override public void onPlayerError(PlaybackException error) {
                     if (player != exo || released) return;
-                    if (standbyMode) {
-                        Diag.w("player", "standby-error " + error.getErrorCodeName());
-                        standbyMode = false;
-                        standbyDecoderErrors++;
-                        if (standbyDecoderErrors >= 2) standbyDecoderAllowed = false;
-                        handler.post(() -> { if (player == exo) releasePlayer(); });
-                        return;
-                    }
                     Diag.e("player", "error=" + error.getErrorCodeName()
                             + " idx=" + urlIndex + " host=" + Diag.host(url));
+                    // 解码器类错误换个地址也没用，只在日志里区分出来，方便对照现场反馈
+                    if (isDecoderError(error)) Diag.w("player", "decoder-error " + error.getErrorCodeName());
                     String code = error.getErrorCodeName();
                     if (code.startsWith("ERROR_CODE_IO_") || code.startsWith("ERROR_CODE_PARSING_")) {
                         PlayRoute.recordFailure(url);
                     }
-                    if (isDecoderError(error)) standbyDecoderAllowed = false;
                     if (prepared) restorePosition = Math.max(0, exo.getCurrentPosition());
                     handler.post(() -> {
                         if (!released && itemGeneration == gen && player == exo) tryNextUrl();
@@ -2294,23 +2242,16 @@ public class VideoPage extends FrameLayout {
             });
 
             exo.setMediaItem(MediaItem.fromUri(url));
-            exo.setPlayWhenReady(!standbyMode && wantPlay);
+            exo.setPlayWhenReady(wantPlay);
             exo.prepare();
-            if (!standbyMode) scheduleStartupWatchdog(STARTUP_WATCHDOG_MS);
+            scheduleStartupWatchdog(STARTUP_WATCHDOG_MS);
         } catch (Throwable e) {
             Diag.e("player", "openUrl-failed " + e.getClass().getSimpleName()
                     + " host=" + Diag.host(url), e);
             PlayRoute.recordFailure(url);
-            if (standbyMode) {
-                standbyMode = false;
-                standbyDecoderErrors++;
-                if (standbyDecoderErrors >= 2) standbyDecoderAllowed = false;
-                releasePlayer();
-            } else {
-                handler.post(() -> {
-                    if (!released && itemGeneration == gen) tryNextUrl();
-                });
-            }
+            handler.post(() -> {
+                if (!released && itemGeneration == gen) tryNextUrl();
+            });
         }
     }
 
@@ -2369,7 +2310,6 @@ public class VideoPage extends FrameLayout {
         Diag.e("player", "give-up id=" + (target == null ? "?" : target.id)
                 + " idx=" + urlIndex + "/" + urls.size());
         failed = true;
-        standbyMode = false;
         hideLoadingSpinner();
         errorTitle.setText("当前视频暂时无法播放");
         errorHint.setText("按 ↑ ↓ 切换视频");
@@ -2417,7 +2357,7 @@ public class VideoPage extends FrameLayout {
      * 触摸机不切：Android 6 的 SurfaceView 不跟着页面的位移动画走，上下翻视频会不跟手。
      */
     private boolean shouldUseSurfaceView() {
-        return rotationDegrees == 0 && !standbyMode && is4kSource() && !Ui.hasTouch(getContext());
+        return rotationDegrees == 0 && is4kSource() && !Ui.hasTouch(getContext());
     }
 
     private void attachVideoSurface(ExoPlayer exo) {
@@ -2434,7 +2374,7 @@ public class VideoPage extends FrameLayout {
             textureView.setVisibility(VISIBLE);
             try { exo.clearVideoSurfaceView(surfaceView); } catch (Throwable ignored) {}
             exo.setVideoTextureView(textureView);
-            Diag.i("player", "surface=TextureView rot=" + rotationDegrees + " standby=" + standbyMode);
+            Diag.i("player", "surface=TextureView rot=" + rotationDegrees);
         }
     }
 
@@ -2718,7 +2658,7 @@ public class VideoPage extends FrameLayout {
     private boolean danmakuRequested;
 
     /**
-     * 按需拉一次弹幕。预热页（standby）渲染首帧时不会走到这里，
+     * 按需拉一次弹幕。首帧渲染完成后由 onRenderedFirstFrame 触发，
      * 所以切集/从后台回来这些"已经渲染过首帧"的路径也要单独调一次，否则弹幕永远不出现。
      */
     private void maybeLoadDanmaku() {
@@ -2906,7 +2846,7 @@ public class VideoPage extends FrameLayout {
         if (Ui.hasTouch(getContext()) && !chromeVisible) {
             applyChromeVisibilityNow(true, false);
         }
-        if (!sFirstPlayHeld && !standbyMode && item != null) {
+        if (!sFirstPlayHeld && item != null) {
             sFirstPlayHeld = true;
             quietActive = true;
             quietIdleTicks = 0;
@@ -2927,7 +2867,6 @@ public class VideoPage extends FrameLayout {
             // 图文走独立分支：不建播放器、不拉视频流，只把第 0 张图显示出来
             wantPlay = true;
             userPaused = false;
-            standbyMode = false;
             releasePlayer();
             urls.clear();
             paintCenterToggle();
@@ -2941,8 +2880,6 @@ public class VideoPage extends FrameLayout {
             if (chromeVisible) resetChromeTimeout();
             return;
         }
-        boolean wasStandby = standbyMode;
-        standbyMode = false;
         wantPlay = true;
         userPaused = false;
         paintCenterToggle();
@@ -2978,7 +2915,6 @@ public class VideoPage extends FrameLayout {
                 hideCoverMask();
                 hideLoadingSpinner();
                 maybeLoadDanmaku();
-                if (wasStandby && actions != null) actions.onVideoPlaying();
                 startTicker();
             } else {
                 showCoverMask();
@@ -3034,7 +2970,6 @@ public class VideoPage extends FrameLayout {
         if (pos > 0) restorePosition = pos;
         wantPlay = false;
         userPaused = false;
-        standbyMode = false;
         stopTicker();
         handler.removeCallbacks(danmakuPump);
         handler.removeCallbacks(hideChromeTask);
@@ -3248,7 +3183,7 @@ public class VideoPage extends FrameLayout {
 
     /** 短按确认键：弹整套控制层，同时立刻切换播放/暂停——一次按键两件事都办了。 */
     public void togglePlayPauseAndReveal() {
-        if (wantsPlayback() && !standbyMode) {
+        if (wantsPlayback()) {
             // pause() 内部会 showChrome() 并把焦点放在中间播放键上
             pause();
         } else {
@@ -3915,7 +3850,6 @@ public class VideoPage extends FrameLayout {
 
     public void releaseAll() {
         released = true;
-        standbyMode = false;
         hideLoadingSpinner();
         handler.removeCallbacksAndMessages(null);
         releasePlayer();
@@ -3991,4 +3925,3 @@ public class VideoPage extends FrameLayout {
         return String.format(Locale.US, "%02d:%02d", s / 60, s % 60);
     }
 }
-

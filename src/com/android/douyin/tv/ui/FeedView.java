@@ -316,15 +316,9 @@ public class FeedView extends FrameLayout {
             VideoCache.preloadUpcomingBrief(getContext(), next);
             return;
         }
-        // 下一条按 3MB 足量垫，再下一条只垫 1MB（连滑两下时也不至于空等）；
-        // standby 解码器已经在替下一条缓冲时就不再对它发一路同源请求。
-        if (VideoPage.canUseStandbyDecoder()) {
-            VideoCache.preloadUpcoming(getContext(), null,
-                    at + 2 < items.size() ? items.get(at + 2) : null);
-        } else {
-            VideoCache.preloadUpcoming(getContext(), next,
-                    at + 2 < items.size() ? items.get(at + 2) : null);
-        }
+        // 下一条按 3MB 足量垫，再下一条只垫 1MB（连滑两下时也不至于空等）
+        VideoCache.preloadUpcoming(getContext(), next,
+                at + 2 < items.size() ? items.get(at + 2) : null);
     }
 
     public void setHost(Host h) {
@@ -883,19 +877,13 @@ public class FeedView extends FrameLayout {
 
         final VideoPage targetPage = pages[newSlot];
         targetPage.animate().withEndAction(null).cancel();
-        boolean prewarmed = slotIndex[newSlot] == target;
-        // Release the previous hardware decoder BEFORE starting the next video whenever
-        // standby dual-decoder mode is off; otherwise single-slot TV decoders (e.g. MTK OMX)
-        // fail with ENOMEM and fall back to laggy/buggy software decoding.
-        if (!VideoPage.canUseStandbyDecoder()) {
-            oldPage.releasePlayer();
-            if (!prewarmed) oldPage.setVisibility(GONE);
-        }
-        if (!prewarmed) {
-            targetPage.releasePlayer();
-            targetPage.setAweme(items.get(target), false);
-            slotIndex[newSlot] = target;
-        }
+        // 先放掉上一页的解码器再建下一个：单路硬解的电视（如 MTK OMX）会因 ENOMEM 退回软解，
+        // 现象就是新视频卡顿、掉帧。
+        oldPage.releasePlayer();
+        oldPage.setVisibility(GONE);
+        targetPage.releasePlayer();
+        targetPage.setAweme(items.get(target), false);
+        slotIndex[newSlot] = target;
         index = target;
         curSlot = newSlot;
 
@@ -1192,10 +1180,9 @@ public class FeedView extends FrameLayout {
     }
 
     /**
-     * 把另一页清干净。双解码器预热默认关着，所以另一页不需要预装任何东西——
-     * 以前这里会给它 setAweme()，白让另一页也去发详情/评论请求，切过去还要再解一遍码。
+     * 把另一页清干净：不留播放器和任何条目，下次切过去再按需装。
      */
-    private void clearStandby(int slot) {
+    private void resetSlot(int slot) {
         VideoPage p = pages[slot];
         slotIndex[slot] = -1;
         p.setVisibility(GONE);
@@ -1614,11 +1601,11 @@ public class FeedView extends FrameLayout {
             if (pos >= 2000L) reportWatchAsync(a, pos, waitingForNext == index || reachedEnd(a, page, pos));
         }
         if (page != null) page.saveAndReleasePlayer();
-        int standbySlot = 1 - curSlot;
-        pages[standbySlot].setStandby(true);
-        pages[standbySlot].setVisibility(GONE);
-        pages[standbySlot].setTranslationY(0f);
-        slotIndex[standbySlot] = -1;
+        int otherSlot = 1 - curSlot;
+        pages[otherSlot].releasePlayer();
+        pages[otherSlot].setVisibility(GONE);
+        pages[otherSlot].setTranslationY(0f);
+        slotIndex[otherSlot] = -1;
     }
 
     public void play() {
@@ -1633,7 +1620,7 @@ public class FeedView extends FrameLayout {
             // 起播和预载走同一个门限：缓冲够厚才垫，冷启动第一条也一样，不再单独抢跑
             schedulePreloadAround(index);
         } else {
-            clearStandby(1 - curSlot);
+            resetSlot(1 - curSlot);
         }
     }
 
