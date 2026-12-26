@@ -5,7 +5,7 @@ set -e
 # 虚拟地址空间给 3 GiB：D8 要映射整套 Media3 classpath，2 GiB 会在 dex 阶段 malloc 失败。
 ulimit -v 3145728 2>/dev/null || true
 JOPTS="-Xmx384m -Xms64m -XX:MaxMetaspaceSize=160m -XX:CompressedClassSpaceSize=64m -XX:ReservedCodeCacheSize=96m -XX:+UseSerialGC"
-D8OPTS="-Xmx512m -Xms96m -XX:MaxMetaspaceSize=160m -XX:CompressedClassSpaceSize=64m -XX:ReservedCodeCacheSize=96m -XX:MaxDirectMemorySize=128m -XX:+UseSerialGC"
+R8OPTS="-Xmx1200m -Xms128m -XX:MaxMetaspaceSize=256m -XX:CompressedClassSpaceSize=64m -XX:ReservedCodeCacheSize=128m -XX:MaxDirectMemorySize=128m -XX:+UseSerialGC"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 OS="$(uname -s 2>/dev/null || echo Windows)"
 case "$OS" in
@@ -38,8 +38,8 @@ JAVAC_BIN="${JAVAC_BIN:-$JDK/javac$EXE}"
 BOOTARG=""
 if [ -n "${JAVAC_BOOT:-}" ]; then BOOTARG="-bootclasspath $(wpath "$JAVAC_BOOT")"; fi
 OUT="$ROOT/build"
-VERSION_CODE="${DOUYIN_VERSION_CODE:-1177}"
-VERSION_NAME="${DOUYIN_VERSION_NAME:-26.12.20}"
+VERSION_CODE="${DOUYIN_VERSION_CODE:-1243}"
+VERSION_NAME="${DOUYIN_VERSION_NAME:-26.12.26-r8}"
 # 本仓库是 api19 主线：默认走 libs/exo2 兼容层 + min-api 19。
 # 想按上游 Media3 / API 23 构建：EXO_DIR=libs/media3 EXO_FETCHER=FetchMedia3 MIN_API=23。
 EXO_DIR="${EXO_DIR:-$ROOT/libs/exo2}"
@@ -58,13 +58,6 @@ if [ ! -d "$EXO_DIR/jars" ] || [ -z "$(ls -A "$EXO_DIR/jars" 2>/dev/null)" ]; th
     "$JDK/java$EXE" $JOPTS -cp "$(wpath "$OUT/tools")" "$EXO_FETCHER" "$(wpath "$EXO_DIR/jars")"
 fi
 
-if [ ! -f "$EXO_DIR/deps_dex.jar" ]; then
-    echo "Pre-dexing dependencies..."
-    wpath "$ROOT/libs/zxing-core-3.5.3.jar" > "$OUT/deps.txt"
-    find "$EXO_DIR/jars" -name "*.jar" | while read -r f; do wpath "$f"; done >> "$OUT/deps.txt"
-    "$JDK/java$EXE" $D8OPTS -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
-        --lib "$PLATFORM" --min-api "$MIN_API" --output "$(wpath "$EXO_DIR/deps_dex.jar")" @"$(wpath "$OUT/deps.txt")"
-fi
 
 "$BT/aapt2$EXE" compile --dir "$ROOT/res" -o "$OUT/res.zip"
 "$BT/aapt2$EXE" link \
@@ -91,16 +84,23 @@ find "$ROOT/src" "$OUT/gen" -name "*.java" | while read -r f; do wpath "$f"; don
     $BOOTARG -cp "$CP" \
     -d "$OUT/classes" @"$(wpath "$OUT/sources.txt")"
 
-find "$OUT/classes" -name "*.class" | while read -r f; do wpath "$f"; done > "$OUT/classes.txt"
-D8_CP="--classpath $(wpath "$ROOT/libs/zxing-core-3.5.3.jar")"
-for jar in "$EXO_DIR/jars/"*.jar; do
-    D8_CP="$D8_CP --classpath $(wpath "$jar")"
-done
-"$JDK/java$EXE" $D8OPTS -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
-    --lib "$JAVAC_PLATFORM" $D8_CP --min-api "$MIN_API" --output "$(wpath "$OUT/app_dex.jar")" @"$(wpath "$OUT/classes.txt")"
-"$JDK/java$EXE" $D8OPTS -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
-    --min-api "$MIN_API" --output "$(wpath "$OUT/dex")" \
-    "$(wpath "$OUT/app_dex.jar")" "$(wpath "$EXO_DIR/deps_dex.jar")"
+# R8：应用代码和全部依赖当整体做可达性裁剪，再转 dex（4.4 上单 dex 不会被撑破）。
+# 规则见 tools/r8-keep.pro：只删走不到的代码，不内联/不合并/不改名。
+# （R8 不接受 class 目录作程序输入，先把应用类打成 jar）
+"$JDK/jar$EXE" cf "$OUT/app_classes.jar" -C "$OUT/classes" .
+wpath "$OUT/app_classes.jar" > "$OUT/r8-inputs.txt"
+wpath "$ROOT/libs/zxing-core-3.5.3.jar" >> "$OUT/r8-inputs.txt"
+for jar in "$EXO_DIR/jars/"*.jar; do wpath "$jar"; done >> "$OUT/r8-inputs.txt"
+# 平台库同时给 android-19 与 boot19：前者是编译基准，后者补齐 4.4 的 java.* 视图
+LIBARGS="--lib $(wpath "$JAVAC_PLATFORM")"
+if [ -n "${JAVAC_BOOT:-}" ]; then LIBARGS="$LIBARGS --lib $(wpath "$JAVAC_BOOT")"; fi
+echo "R8 shrink + dex..."
+"$JDK/java$EXE" $R8OPTS -cp "$BT/lib/d8.jar" com.android.tools.r8.R8 \
+    --release --min-api "$MIN_API" \
+    $LIBARGS \
+    --pg-conf "$(wpath "$ROOT/tools/r8-keep.pro")" \
+    --output "$(wpath "$OUT/dex")" \
+    @"$(wpath "$OUT/r8-inputs.txt")"
 
 (cd "$OUT/dex" && "$JDK/jar$EXE" uf "$OUT/unsigned.apk" classes*.dex)
 "$BT/zipalign$EXE" -p -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"

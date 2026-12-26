@@ -42,3 +42,4 @@ Desktop.ini
 *~
 __pycache__/
 *.py[cod]
+/libs/exo2/deps_dex.jar
