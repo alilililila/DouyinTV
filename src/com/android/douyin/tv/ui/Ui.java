@@ -452,10 +452,10 @@ public final class Ui {
         return mark;
     }
 
-    /** 「抖音TV」字标：TV 两个字使用标志绿强调。 */
+    /** 「抖音TV」字标：TV 两个字用抖音红强调，和手机遥控页的字标同色。 */
     public static TextView wordmark(Context c, float sizeSp) {
         android.text.SpannableString word = new android.text.SpannableString("抖音TV");
-        word.setSpan(new android.text.style.ForegroundColorSpan(ACCENT_TEXT), 2, 4, 0);
+        word.setSpan(new android.text.style.ForegroundColorSpan(com.android.douyin.tv.util.Theme.RED), 2, 4, 0);
         TextView t = text(c, "", sizeSp, TEXT, true);
         t.setText(word);
         t.setSingleLine(true);

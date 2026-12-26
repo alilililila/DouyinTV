@@ -967,6 +967,8 @@ public class MainActivity extends Activity implements FeedView.Host {
         }
         FeedView f = selected == TAB_FEED ? feed : null;
         if ("back".equals(key)) {
+            // 投屏二维码页盖在主界面上时，手机按返回应该是关掉它
+            if (ShareActivity.closeIfShowing()) return;
             handleBack();
             return;
         }
