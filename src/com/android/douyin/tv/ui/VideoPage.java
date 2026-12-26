@@ -556,6 +556,8 @@ public class VideoPage extends FrameLayout {
         LinearLayout box = Ui.column(c);
         // 触屏版贴边铺满，用直角，且不要透明（视频透过面板会花）
         box.setBackground(Ui.round(c, touchUi ? 0xFF161719 : 0xF2161719, touchUi ? 0 : 20));
+        // 面板自己也吃掉点击：触屏上点到面板空白/装饰控件，不能穿到下面的卡片上
+        box.setClickable(true);
         Ui.padding(box, touchUi ? 16 : 26, touchUi ? (panelCoversScreen() ? 66 : 10) : 22,
                 touchUi ? 16 : 26, touchUi ? 8 : 18);
 
@@ -602,9 +604,12 @@ public class VideoPage extends FrameLayout {
         box.addView(commentScroll, Ui.lp(-1, 0, 1f));
 
         if (touchUi) {
-            // 底部固定的输入条：视觉上和抖音一致，点它先去右侧（暂未开放输入）
+            // 底部固定的输入条：这个客户端不开放发评论，纯装饰，
+            // 所以必须自己吃掉点击，否则会穿到下面的卡片把人带走
             LinearLayout bar = Ui.row(c);
             bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setClickable(true);
+            bar.setFocusable(false);
             bar.setBackground(Ui.round(c, 0xFF2B2B2F, 22));
             Ui.padding(bar, 16, 0, 12, 0);
             TextView ph = Ui.text(c, "发条评论，和大家一起讨论", 13f, 0x8AFFFFFF, false);
