@@ -278,18 +278,24 @@ public final class VideoCache {
 
     public static synchronized void clear(Context c) {
         cancelPreload();
+        SimpleCache sc = instance;
         try {
-            SimpleCache sc = cache(c);
+            sc = cache(c);
             for (String key : new ArrayList<>(sc.getKeys())) {
                 sc.removeResource(key);
             }
         } catch (Exception ignored) {}
-        // 索引里已经删干净但磁盘还占着，说明是索引丢失留下的孤儿分片：直接清目录重建
+        // 索引里已经删干净但磁盘还占着，说明是索引丢失留下的孤儿分片：直接清目录重建。
+        // 必须先 release 再置空：SimpleCache 对同一目录加全局独占锁（isCacheFolderLocked），
+        // 旧实例不释放就新建会抛 IllegalStateException，之后所有播放都建不出缓存数据源。
         try {
             Context app = c.getApplicationContext();
             File dir = new File(app.getCacheDir(), "media3_video");
             if (dirSize(dir) > 8L * 1024L * 1024L) {
                 instance = null;
+                if (sc != null) {
+                    try { sc.release(); } catch (Throwable ignored) {}
+                }
                 deleteTree(dir);
                 dir.mkdirs();
             }

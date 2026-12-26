@@ -10,10 +10,6 @@ import android.graphics.RectF;
 import android.util.LruCache;
 import android.widget.ImageView;
 
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-
 public final class Images {
     // 按核数取 3~4 个：2 核老电视给 3，够首屏铺满又不至于互相抢时间片
     private static final int POOL_SIZE = Math.max(3, Math.min(4,
@@ -25,7 +21,6 @@ public final class Images {
                 t.setDaemon(true);
                 return t;
             });
-    private static final int MAX_IMAGE_BYTES = 6 * 1024 * 1024;
     /**
      * 缓存预算：低端机 12MB 上限（RGB_565 + 小图），大内存机 24MB。
      * 全屏封面是 ARGB_8888 的 1080p（约 8MB/张），16MB 只能放两张，翻两下就重新下载。
@@ -243,20 +238,6 @@ public final class Images {
         } catch (Throwable ignored) {
         }
         return null;
-    }
-
-    private static byte[] read(HttpURLConnection c) throws Exception {
-        try (InputStream is = c.getInputStream()) {
-            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[16384];
-            int n, total = 0;
-            while ((n = is.read(buf)) > 0) {
-                total += n;
-                if (total > MAX_IMAGE_BYTES) return null;
-                bos.write(buf, 0, n);
-            }
-            return bos.toByteArray();
-        }
     }
 
     private static Bitmap round(Bitmap src, int radiusPx) {
