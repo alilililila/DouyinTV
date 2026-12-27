@@ -558,8 +558,9 @@ public class VideoPage extends FrameLayout {
         box.setBackground(Ui.round(c, touchUi ? 0xFF161719 : 0xF2161719, touchUi ? 0 : 20));
         // 面板自己也吃掉点击：触屏上点到面板空白/装饰控件，不能穿到下面的卡片上
         box.setClickable(true);
-        Ui.padding(box, touchUi ? 16 : 26, touchUi ? (panelCoversScreen() ? 66 : 10) : 22,
-                touchUi ? 16 : 26, touchUi ? 8 : 18);
+        // 面板左右留白先试 0：评论列表靠行内自带的 10dp 边距撑开，整块更宽
+        Ui.padding(box, 0, touchUi ? (panelCoversScreen() ? 66 : 10) : 22,
+                0, touchUi ? 8 : 18);
 
         // 顶部一条：左边是大标题，右边一个关闭
         LinearLayout head = Ui.row(c);
@@ -1265,12 +1266,12 @@ public class VideoPage extends FrameLayout {
         if (foot.getChildCount() > 0) clp.leftMargin = Ui.dp(c, 18);
         foot.addView(collapse, clp);
         t.replyViews.add(collapse);
-        // 先试 0：行内自带 10dp 边距，回复块和一级评论同一条左线，靠这 10dp 撑开
+        // 回复区相对一级评论缩进 28dp，加上行内的 10dp 就是原来的层级差
         LinearLayout.LayoutParams flp = Ui.lp(-1, -2);
-        flp.leftMargin = 0;
+        flp.leftMargin = Ui.dp(c, 28);
         col.addView(foot, flp);
         LinearLayout.LayoutParams cp = Ui.lp(-1, -2);
-        cp.leftMargin = 0;
+        cp.leftMargin = Ui.dp(c, 28);
         t.repliesCol.addView(col, cp);
     }
 
