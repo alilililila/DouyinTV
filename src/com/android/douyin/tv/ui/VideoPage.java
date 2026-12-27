@@ -558,9 +558,9 @@ public class VideoPage extends FrameLayout {
         box.setBackground(Ui.round(c, touchUi ? 0xFF161719 : 0xF2161719, touchUi ? 0 : 20));
         // 面板自己也吃掉点击：触屏上点到面板空白/装饰控件，不能穿到下面的卡片上
         box.setClickable(true);
-        // 面板左右留白：触屏 10 / 电视 16，比原来（16 / 26）收一档，又不至于贴边
-        Ui.padding(box, touchUi ? 10 : 16, touchUi ? (panelCoversScreen() ? 66 : 10) : 22,
-                touchUi ? 10 : 16, touchUi ? 8 : 18);
+        // 面板左右留白：只管触屏收一档（16→10），电视保持原来的 26
+        Ui.padding(box, touchUi ? 10 : 26, touchUi ? (panelCoversScreen() ? 66 : 10) : 22,
+                touchUi ? 10 : 26, touchUi ? 8 : 18);
 
         // 顶部一条：左边是大标题，右边一个关闭
         LinearLayout head = Ui.row(c);
@@ -587,7 +587,8 @@ public class VideoPage extends FrameLayout {
             cp.leftMargin = Ui.dp(c, 6);
             head.addView(closeBox, cp);
         }
-        box.addView(head, Ui.margin(-1, -2, 0, 0, 0, Ui.dp(c, 6)));
+        // 面板留白收窄后，标题和关闭按钮单独补 6dp，位置和原来（16dp）对齐
+        box.addView(head, Ui.margin(-1, -2, touchUi ? Ui.dp(c, 6) : 0, 0, touchUi ? Ui.dp(c, 6) : 0, Ui.dp(c, 6)));
 
         // 居中评论数（大屏抖音就这一行小字，不占地方）
         commentCountText = Ui.text(c, "", 12f, 0x8AFFFFFF, false);
