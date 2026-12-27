@@ -1866,12 +1866,15 @@ public class VideoPage extends FrameLayout {
         if (dur <= 0) return;
         if (posMs < 0) posMs = 0;
         if (posMs > dur) posMs = dur;
+        // 拖动期间视频继续播，ticker 会把进度条拉回真实位置，这里先挡住
+        previewing = true;
         flashSeek();
         seek.setProgress((int) (1000L * posMs / dur));
     }
 
     /** 手指拖动进度：直接跳到绝对位置，并把进度条变粗显示落点。 */
     public void touchSeekTo(long posMs) {
+        previewing = false;
         flashSeek();
         if (player == null || !prepared) return;
         long dur = duration();
@@ -1881,7 +1884,6 @@ public class VideoPage extends FrameLayout {
             player.seekTo(posMs);
         } catch (Throwable ignored) {}
         if (dur > 0) seek.setProgress((int) (1000L * posMs / dur));
-        flashSeek();
     }
 
     public synchronized void setAweme(Aweme a, boolean autoPlay) {
@@ -3710,12 +3712,15 @@ public class VideoPage extends FrameLayout {
 
     /** 快进快退时临时亮出的进度条状态：亮着的时候控制层显隐同步不碰它，免得被提前掐掉或一直留着。 */
     private boolean seekFlashActive = false;
+    /** 手指正在拖进度：此时进度条只跟落点，不让 ticker 拉回真实位置。 */
+    private boolean previewing = false;
 
     private final Runnable hideSeekFlash = new Runnable() {
         @Override public void run() {
             // 先把设置读出来再收尾，避免中途设置变化导致误判
             final int mode = seekMode();
             seekFlashActive = false;
+            previewing = false;
             restoreSeekLayout();
             if (mode == 1) {   // 常驻：一直留着
                 seek.animate().cancel();
@@ -3746,20 +3751,24 @@ public class VideoPage extends FrameLayout {
     }
 
     private void flashSeek() {
+        // 拖动中每 70ms 会调一次：布局只在第一次闪现时改，之后只续命计时，省掉反复 requestLayout
+        boolean fresh = !seekFlashActive;
         seekFlashActive = true;
         seek.animate().cancel();
         seek.setVisibility(VISIBLE);
         seek.setAlpha(1f);
-        seek.bringToFront();
-        // 位置不动（贴底），只是变粗变高一点，看得清又不挡画面
-        LayoutParams p = (LayoutParams) seek.getLayoutParams();
-        if (p != null) {
-            p.height = Ui.dp(getContext(), 8);
-            p.bottomMargin = 0;
-            seek.setLayoutParams(p);
+        if (fresh) {
+            seek.bringToFront();
+            // 位置不动（贴底），只是变粗变高一点，看得清又不挡画面
+            LayoutParams p = (LayoutParams) seek.getLayoutParams();
+            if (p != null) {
+                p.height = Ui.dp(getContext(), 8);
+                p.bottomMargin = 0;
+                seek.setLayoutParams(p);
+            }
+            seek.setEdgeToEdge(false);
+            seek.setTrackDp(5f);
         }
-        seek.setEdgeToEdge(false);
-        seek.setTrackDp(5f);
         seek.invalidate();
         handler.removeCallbacks(hideSeekFlash);
         handler.postDelayed(hideSeekFlash, 1800);
@@ -3852,7 +3861,7 @@ public class VideoPage extends FrameLayout {
     }
 
     private void updateProgress(long pos, long dur) {
-        if (chromeVisible) {
+        if (chromeVisible && !previewing) {
             if (dur > 0 && dur != C.TIME_UNSET) {
                 seek.setProgress((int) Math.min(1000L, pos * 1000L / dur));
             }
