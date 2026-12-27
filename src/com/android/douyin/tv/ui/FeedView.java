@@ -578,8 +578,8 @@ public class FeedView extends FrameLayout {
     private static final int TOUCH_IDLE = 0, TOUCH_SEEK = 1, TOUCH_VERT = 2, TOUCH_PINCH = 3;
     private int touchMode = TOUCH_IDLE;
     private float touchDownX, touchDownY;
-    private long seekBasePos, seekSpan, lastSeekAt;
-    private boolean seekResume, longSpeedOn, swallowTouch;
+    private long seekBasePos, seekSpan, lastSeekAt, seekDownAt;
+    private boolean longSpeedOn, swallowTouch;
     private float pinchStartDist;
     private boolean pinchHidChrome;
 
@@ -605,7 +605,6 @@ public class FeedView extends FrameLayout {
             page.animate().translationY(0f).setDuration(120).start();
         } else if (touchMode == TOUCH_SEEK && page != null) {
             if (page.isImagePost()) page.imageDragEnd(0f);
-            else if (seekResume) page.play();
             hideSeekHudDelayed();
         }
         touchMode = TOUCH_PINCH;
@@ -700,9 +699,8 @@ public class FeedView extends FrameLayout {
                         if (page != null) {
                             seekSpan = page.duration();
                             seekBasePos = page.position();
-                            seekResume = page.isPlaying();
-                            // 静默暂停：不用 pause()，否则会顺手把整层控制弹出来；图文没有播放器不用停
-                            if (seekResume && !page.isImagePost()) page.pauseSilently();
+                            seekDownAt = android.os.SystemClock.uptimeMillis();
+                            // 拖动期间不暂停：画面照常播，只有进度条显示落点，松手才真跳
                         }
                     } else if (Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx)) {
                         cancelTempSpeed();
@@ -713,13 +711,16 @@ public class FeedView extends FrameLayout {
                     // 图文：整张图左右跟手平移，松手才决定停在哪一张
                     page.imageDrag(dx);
                 } else if (touchMode == TOUCH_SEEK && page != null && seekSpan > 0) {
-                    // 拖动全程约 0.85 个屏宽对应整段视频，细节区域更跟手
-                    long target = (long) (seekBasePos + dx / Math.max(1f, getWidth() * 0.85f) * seekSpan);
+                    // 拖动全程约 0.85 个屏宽对应整段视频；落点要把这段播放前进的时间算进去，
+                    // 否则手指按住不动时松手会往回跳
+                    long played = page.isPlaying() ? android.os.SystemClock.uptimeMillis() - seekDownAt : 0L;
+                    long target = (long) (seekBasePos + played + dx / Math.max(1f, getWidth() * 0.85f) * seekSpan);
                     target = Math.max(0, Math.min(seekSpan, target));
                     long now = android.os.SystemClock.uptimeMillis();
                     if (now - lastSeekAt > 70) {
                         lastSeekAt = now;
-                        page.touchSeekTo(target);
+                        // 只更新进度条落点，不动播放器：拖动中画面继续播，松手才跳
+                        page.previewSeek(target);
                         showSeekHud(dx < 0 ? -1 : 1, target);
                     }
                 } else if (touchMode == TOUCH_VERT && page != null) {
@@ -753,10 +754,11 @@ public class FeedView extends FrameLayout {
                         return true;
                     }
                     if (page != null && seekSpan > 0) {
-                        long target = (long) (seekBasePos + dx / Math.max(1f, getWidth() * 0.85f) * seekSpan);
+                        long played = page.isPlaying() ? android.os.SystemClock.uptimeMillis() - seekDownAt : 0L;
+                        long target = (long) (seekBasePos + played + dx / Math.max(1f, getWidth() * 0.85f) * seekSpan);
                         target = Math.max(0, Math.min(seekSpan, target));
+                        // 拖动中没暂停过，松手只做这一次真跳，播放状态保持原样
                         page.touchSeekTo(target);
-                        if (seekResume) page.play();
                     }
                     hideSeekHudDelayed();
                     touchMode = TOUCH_IDLE;
@@ -789,8 +791,9 @@ public class FeedView extends FrameLayout {
                 if (touchMode == TOUCH_VERT && page != null) {
                     page.animate().translationY(0f).setDuration(150).start();
                 }
-                if (touchMode == TOUCH_SEEK && page != null && page.isImagePost()) {
-                    page.imageDragEnd(0f);
+                if (touchMode == TOUCH_SEEK && page != null) {
+                    if (page.isImagePost()) page.imageDragEnd(0f);
+                    hideSeekHudDelayed();
                 }
                 touchMode = TOUCH_IDLE;
                 return true;

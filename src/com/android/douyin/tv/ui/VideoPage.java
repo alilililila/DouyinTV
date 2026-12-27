@@ -1848,6 +1848,16 @@ public class VideoPage extends FrameLayout {
         applySpeed();
     }
 
+    /** 拖动进度时的预览：只把进度条移到落点，不 seek 播放器，画面继续播。 */
+    public void previewSeek(long posMs) {
+        long dur = duration();
+        if (dur <= 0) return;
+        if (posMs < 0) posMs = 0;
+        if (posMs > dur) posMs = dur;
+        flashSeek();
+        seek.setProgress((int) (1000L * posMs / dur));
+    }
+
     /** 手指拖动进度：直接跳到绝对位置，并把进度条变粗显示落点。 */
     public void touchSeekTo(long posMs) {
         flashSeek();
