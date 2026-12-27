@@ -298,10 +298,10 @@ public final class VideoCache {
             Context app = c.getApplicationContext();
             File dir = new File(app.getCacheDir(), "media3_video");
             if (dirSize(dir) > 8L * 1024L * 1024L) {
-                instance = null;
                 if (sc != null) {
                     try { sc.release(); } catch (Throwable ignored) {}
                 }
+                instance = null;
                 deleteTree(dir);
                 dir.mkdirs();
             }
