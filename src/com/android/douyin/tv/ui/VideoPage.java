@@ -558,9 +558,9 @@ public class VideoPage extends FrameLayout {
         box.setBackground(Ui.round(c, touchUi ? 0xFF161719 : 0xF2161719, touchUi ? 0 : 20));
         // 面板自己也吃掉点击：触屏上点到面板空白/装饰控件，不能穿到下面的卡片上
         box.setClickable(true);
-        // 面板左右留白先试 0：评论列表靠行内自带的 10dp 边距撑开，整块更宽
-        Ui.padding(box, 0, touchUi ? (panelCoversScreen() ? 66 : 10) : 22,
-                0, touchUi ? 8 : 18);
+        // 面板左右留白：触屏 10 / 电视 16，比原来（16 / 26）收一档，又不至于贴边
+        Ui.padding(box, touchUi ? 10 : 16, touchUi ? (panelCoversScreen() ? 66 : 10) : 22,
+                touchUi ? 10 : 16, touchUi ? 8 : 18);
 
         // 顶部一条：左边是大标题，右边一个关闭
         LinearLayout head = Ui.row(c);
