@@ -1302,6 +1302,7 @@ public class FeedView extends FrameLayout {
     }
 
     private void showSeekHud(int dir, long pos) {
+        boolean fresh = seekHud == null || seekHud.getVisibility() != VISIBLE;
         if (seekHud == null) {
             seekHud = Ui.bold(getContext(), "", 15, 0xFFFFFFFF);
             seekHud.setGravity(Gravity.CENTER);
@@ -1315,11 +1316,13 @@ public class FeedView extends FrameLayout {
         }
         seekHud.setText((dir < 0 ? "« 快退" : "快进 »") + "   " + VideoPage.fmt(pos));
         seekHud.setVisibility(VISIBLE);
-        // 视频页会被提到最上层，HUD 必须重新提到它前面
-        bringChildToFront(seekHud);
+        if (fresh) {
+            // 视频页会被提到最上层，HUD 必须重新提到它前面；拖动中反复提层只会白做布局
+            bringChildToFront(seekHud);
+            if (menu != null) bringChildToFront(menu);
+        }
         // 不管是遥控器按左右还是手指滑动，都统一在 1.4 秒后收掉，否则文字会一直挂在画面上
         hideSeekHudDelayed();
-        if (menu != null) bringChildToFront(menu);
     }
 
     private void hideSeekHud() {

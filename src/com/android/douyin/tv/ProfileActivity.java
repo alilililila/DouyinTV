@@ -398,8 +398,12 @@ public class ProfileActivity extends Activity {
         content.addView(sv, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         checkLive();
-        if (grid != null) grid.post(grid::focusFirst);
-        else back.requestFocus();
+        // 电视：焦点直接落到第一个作品上，遥控器进来就能按确定播放；触摸版没有遥控焦点，保持原样
+        if (grid != null) {
+            if (!Ui.hasTouch(this)) grid.focusFirstWhenReady();
+        } else {
+            back.requestFocus();
+        }
     }
 
     @Override

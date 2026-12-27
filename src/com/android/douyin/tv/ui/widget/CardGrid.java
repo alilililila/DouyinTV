@@ -74,6 +74,8 @@ public class CardGrid extends LinearLayout {
     private android.view.ViewTreeObserver.OnGlobalFocusChangeListener focusWatcher;
     private boolean pendingRebuild;
     private boolean loadingMore;
+    /** 卡片还没生成就要聚焦时挂起，等第一批 addBatch 完成再真正 requestFocus。 */
+    private boolean focusFirstPending;
     private LoadMoreFoot loadingFoot;
 
     public CardGrid(Context c) {
@@ -161,6 +163,7 @@ public class CardGrid extends LinearLayout {
         if (cards != null) data.addAll(cards);
         shown = 0;
         loadingMore = false;
+        focusFirstPending = false;
         removeAllViews();
         if (lastWidth > 0) addBatch();
     }
@@ -175,6 +178,7 @@ public class CardGrid extends LinearLayout {
         data.clear();
         shown = 0;
         loadingMore = false;
+        focusFirstPending = false;
         removeAllViews();
     }
 
@@ -301,6 +305,11 @@ public class CardGrid extends LinearLayout {
         }
         shown = end;
         syncLoadingFoot();
+        // 新开的页面里调用时网格还没测量、一行都没有，聚焦只能等第一批卡片落地
+        if (focusFirstPending) {
+            focusFirstPending = false;
+            focusFirst();
+        }
     }
 
     private LinearLayout.LayoutParams cardParams(int col) {
@@ -336,6 +345,15 @@ public class CardGrid extends LinearLayout {
         if (row instanceof LinearLayout && ((LinearLayout) row).getChildCount() > 0) {
             ((LinearLayout) row).getChildAt(0).requestFocus();
         }
+    }
+
+    /** 新开页面用这个：网格还没测量时先挂起，第一批卡片建好后再落焦点。 */
+    public void focusFirstWhenReady() {
+        if (getChildCount() > 0) {
+            focusFirst();
+            return;
+        }
+        focusFirstPending = true;
     }
 
     public void focusIndex(int index) {
