@@ -80,10 +80,23 @@ public class ProfileActivity extends Activity {
         Async.run(() -> App.get().api().checkLive(id), (room, error) -> {
             if (isFinishing() || isDestroyed()) return;
             liveRoom = room;
-            if (avatarRing != null) {
-                avatarRing.setBackgroundColor(room != null ? Ui.VIDEO_ACCENT : 0xFFFFFFFF);
-            }
+            applyLiveState(room != null);
         });
+    }
+
+    /** 作者在播：头像红圈、遥控器能落上去也能点；没在播就只当装饰，焦点直接跳过。 */
+    private void applyLiveState(boolean live) {
+        if (avatarRing != null) {
+            avatarRing.setBackgroundColor(live ? Ui.VIDEO_ACCENT : 0xFFFFFFFF);
+        }
+        if (avatarRef == null) return;
+        avatarRef.setFocusable(live);
+        avatarRef.setClickable(live);
+        if (!live) {
+            if (avatarRef.hasFocus() && backRef != null) backRef.requestFocus();
+            return;
+        }
+        com.android.douyin.tv.compat.Compat.noFocusHighlight(avatarRef);
     }
 
     private void openAuthorLive() {
@@ -301,7 +314,6 @@ public class ProfileActivity extends Activity {
         header.setBackground(Ui.roundStroke(this, Ui.BG, 20, Ui.SEPARATOR, 1));
         Ui.padding(header, 26, 20, 26, 20);
         RoundFrame ring = RoundFrame.circle(this);
-        ring.setBackgroundColor(liveRoom != null ? Ui.VIDEO_ACCENT : 0xFFFFFFFF);
         ring.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         avatarRing = ring;
         RoundFrame avatarFrame = RoundFrame.circle(this);
@@ -325,14 +337,12 @@ public class ProfileActivity extends Activity {
         }
         FrameLayout avatarBox = new FrameLayout(this);
         avatarBox.addView(ring, new FrameLayout.LayoutParams(-1, -1));
-        avatarBox.setFocusable(true);
-        avatarBox.setClickable(true);
         avatarBox.setOnClickListener(v -> openAuthorLive());
-        com.android.douyin.tv.compat.Compat.noFocusHighlight(avatarBox);
         avatarBox.setOnFocusChangeListener((v, has) -> v.animate()
                 .scaleX(has ? 1.08f : 1f).scaleY(has ? 1.08f : 1f)
                 .setDuration(120).start());
         avatarRef = avatarBox;
+        applyLiveState(liveRoom != null);
         header.addView(avatarBox, Ui.lp(Ui.dp(this, 84), Ui.dp(this, 84)));
         LinearLayout text = Ui.column(this);
         Ui.padding(text, 20, 0, 16, 0);
@@ -443,10 +453,15 @@ public class ProfileActivity extends Activity {
         }
         if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
             View focus = getCurrentFocus();
+            // 头像只有作者在播时才是可聚焦的按钮，否则焦点直接跳过它走「返回 ↔ 作品」
+            boolean liveOn = avatarRef != null && avatarRef.isFocusable();
             if (key == android.view.KeyEvent.KEYCODE_DPAD_UP) {
-                if (focus != null && gridRef != null && gridRef.isTopRowFocus(focus) && avatarRef != null) {
-                    avatarRef.requestFocus();
-                    return true;
+                if (focus != null && gridRef != null && gridRef.isTopRowFocus(focus)) {
+                    View up = liveOn ? avatarRef : backRef;
+                    if (up != null) {
+                        up.requestFocus();
+                        return true;
+                    }
                 }
                 if (focus == avatarRef && backRef != null) {
                     backRef.requestFocus();
@@ -454,7 +469,7 @@ public class ProfileActivity extends Activity {
                 }
             }
             if (key == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
-                if (focus == backRef && avatarRef != null) {
+                if (focus == backRef && liveOn) {
                     avatarRef.requestFocus();
                     return true;
                 }
